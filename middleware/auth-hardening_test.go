@@ -18,6 +18,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestAuthAttemptLimitRequiresExplicitOptIn(t *testing.T) {
+	t.Setenv("AUTH_ATTEMPT_LIMIT_ENABLED", "false")
+	engine := gin.New()
+	ok := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+	engine.POST("/login", LoginAttemptLimit(), ok)
+	engine.POST("/register", RegistrationAttemptLimit(), ok)
+	for _, path := range []string{"/login", "/register"} {
+		for range 12 {
+			response := httptest.NewRecorder()
+			engine.ServeHTTP(response, httptest.NewRequest(http.MethodPost, path, nil))
+			require.Equal(t, http.StatusNoContent, response.Code)
+		}
+	}
+}
+
 func TestAuthAttemptReservations(t *testing.T) {
 	for _, backend := range []string{"memory", "redis"} {
 		t.Run(backend, func(t *testing.T) {

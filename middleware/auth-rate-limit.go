@@ -101,9 +101,15 @@ func authAttemptLimit(scope string, limit int, duration int64) gin.HandlerFunc {
 }
 
 func LoginAttemptLimit() gin.HandlerFunc {
+	if !common.GetEnvOrDefaultBool("AUTH_ATTEMPT_LIMIT_ENABLED", false) {
+		return func(*gin.Context) {}
+	}
 	return authAttemptLimit("login", 10, 15*60)
 }
 
 func RegistrationAttemptLimit() gin.HandlerFunc {
+	if !common.GetEnvOrDefaultBool("AUTH_ATTEMPT_LIMIT_ENABLED", false) {
+		return func(*gin.Context) {}
+	}
 	return authAttemptLimit("register", 5, 15*60)
 }
