@@ -203,7 +203,7 @@ func InitDB() (err error) {
 			return err
 		}
 
-		if !common.IsMasterNode {
+		if !common.IsMasterNode || os.Getenv("NEWAPI_RELEASE_ACTIVATION_FILE") != "" {
 			return nil
 		}
 		if common.UsingMySQL {
@@ -243,7 +243,7 @@ func InitLogDB() (err error) {
 			return err
 		}
 
-		if !common.IsMasterNode {
+		if !common.IsMasterNode || os.Getenv("NEWAPI_RELEASE_ACTIVATION_FILE") != "" {
 			return nil
 		}
 		common.SysLog("database migration started")

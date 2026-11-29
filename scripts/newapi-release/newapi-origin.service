@@ -1,0 +1,17 @@
+[Unit]
+Description=NewAPI origin traffic switch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStartPre=/usr/sbin/haproxy -c -f /opt/new-api/blue-green/haproxy.cfg
+ExecStart=/usr/sbin/haproxy -W -db -f /opt/new-api/blue-green/haproxy.cfg
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/new-api/blue-green
+
+[Install]
+WantedBy=multi-user.target

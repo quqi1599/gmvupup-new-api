@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -97,25 +99,6 @@ func main() {
 	// 热更新配置
 	go model.SyncOptions(common.SyncFrequency)
 
-	// 数据看板
-	go model.UpdateQuotaData()
-
-	if os.Getenv("CHANNEL_UPDATE_FREQUENCY") != "" {
-		frequency, err := strconv.Atoi(os.Getenv("CHANNEL_UPDATE_FREQUENCY"))
-		if err != nil {
-			common.FatalLog("failed to parse CHANNEL_UPDATE_FREQUENCY: " + err.Error())
-		}
-		go controller.AutomaticallyUpdateChannels(frequency)
-	}
-
-	go controller.AutomaticallyTestChannels()
-
-	// Codex credential auto-refresh check every 10 minutes, refresh when expires within 1 day
-	service.StartCodexCredentialAutoRefreshTask()
-
-	// Subscription quota reset task (daily/weekly/monthly/custom)
-	service.StartSubscriptionQuotaResetTask()
-
 	// Wire task polling adaptor factory (breaks service -> relay import cycle)
 	service.GetTaskAdaptorFunc = func(platform constant.TaskPlatform) service.TaskPollingAdaptor {
 		a := relay.GetTaskAdaptor(platform)
@@ -125,17 +108,29 @@ func main() {
 		return a
 	}
 
-	// Channel upstream model update check task
-	controller.StartChannelUpstreamModelUpdateTask()
-
-	if common.IsMasterNode && constant.UpdateTask {
-		gopool.Go(func() {
-			controller.UpdateMidjourneyTaskBulk()
-		})
-		gopool.Go(func() {
-			controller.UpdateTaskBulk()
-		})
+	channelUpdateFrequency, err := parseChannelUpdateFrequency(os.Getenv("CHANNEL_UPDATE_FREQUENCY"))
+	if err != nil {
+		common.FatalLog("failed to parse CHANNEL_UPDATE_FREQUENCY: " + err.Error())
+		return
 	}
+	activationFile := os.Getenv("NEWAPI_RELEASE_ACTIVATION_FILE")
+	backgroundCtx, stopBackgroundStartup := context.WithCancel(context.Background())
+	defer stopBackgroundStartup()
+	var performanceMu sync.Mutex
+	stopModelPerformance := func() {}
+	startReleaseBackgroundJobs(backgroundCtx, activationFile, func() {
+		performanceMu.Lock()
+		if backgroundCtx.Err() == nil {
+			stopModelPerformance = service.StartModelPerformance()
+		}
+		performanceMu.Unlock()
+		go model.UpdateQuotaData()
+		if activationFile != "" {
+			model.MigrateOldLogsToLogDBIfNeeded()
+		}
+		startBackgroundJobs(channelUpdateFrequency)
+	})
+
 	if os.Getenv("BATCH_UPDATE_ENABLED") == "true" {
 		common.BatchUpdateEnabled = true
 		common.SysLog("batch update enabled with interval " + strconv.Itoa(common.BatchUpdateInterval) + "s")
@@ -180,11 +175,9 @@ func main() {
 	common.LogStartupSuccess(startTime, port)
 
 	srv := &http.Server{
-		Addr:    ":" + port,
+		Addr:    net.JoinHostPort(os.Getenv("NEWAPI_LISTEN_HOST"), port),
 		Handler: server,
 	}
-	stopModelPerformance := service.StartModelPerformance()
-
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			common.FatalLog("failed to start HTTP server: " + err.Error())
@@ -193,6 +186,7 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	sig := <-quit
+	stopBackgroundStartup()
 	common.SysLog(fmt.Sprintf("received signal: %v, shutting down...", sig))
 
 	// SSE streams may run for minutes; give them time to finish before forced exit
@@ -202,7 +196,10 @@ func main() {
 	if err := srv.Shutdown(ctx); err != nil {
 		common.SysError(fmt.Sprintf("server forced to shutdown: %v", err))
 	}
-	stopModelPerformance()
+	performanceMu.Lock()
+	stopPerformance := stopModelPerformance
+	performanceMu.Unlock()
+	stopPerformance()
 	if err := common.CheckpointRequestBodyMetrics(); err != nil {
 		common.SysError(fmt.Sprintf("failed to checkpoint request body metrics during shutdown: %v", err))
 	}
@@ -211,6 +208,40 @@ func main() {
 		model.SaveQuotaDataCache()
 	}
 	common.SysLog("server exited")
+}
+
+func parseChannelUpdateFrequency(value string) (*int, error) {
+	if value == "" {
+		return nil, nil
+	}
+	frequency, err := strconv.Atoi(value)
+	return &frequency, err
+}
+
+func startBackgroundJobs(channelUpdateFrequency *int) {
+	if channelUpdateFrequency != nil {
+		go controller.AutomaticallyUpdateChannels(*channelUpdateFrequency)
+	}
+
+	go controller.AutomaticallyTestChannels()
+
+	// Codex credential auto-refresh check every 10 minutes, refresh when expires within 1 day
+	service.StartCodexCredentialAutoRefreshTask()
+
+	// Subscription quota reset task (daily/weekly/monthly/custom)
+	service.StartSubscriptionQuotaResetTask()
+
+	// Channel upstream model update check task
+	controller.StartChannelUpstreamModelUpdateTask()
+
+	if common.IsMasterNode && constant.UpdateTask {
+		gopool.Go(func() {
+			controller.UpdateMidjourneyTaskBulk()
+		})
+		gopool.Go(func() {
+			controller.UpdateTaskBulk()
+		})
+	}
 }
 
 func InjectUmamiAnalytics() {
@@ -305,7 +336,10 @@ func InitResources() error {
 	if err != nil {
 		return err
 	}
-	model.MigrateOldLogsToLogDBIfNeeded()
+
+	if os.Getenv("NEWAPI_RELEASE_ACTIVATION_FILE") == "" {
+		model.MigrateOldLogsToLogDBIfNeeded()
+	}
 
 	// Initialize Redis
 	err = common.InitRedisClient()
