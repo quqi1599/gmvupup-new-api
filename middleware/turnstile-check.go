@@ -1,9 +1,10 @@
 package middleware
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/url"
+	"strings"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/gin-contrib/sessions"
@@ -14,68 +15,77 @@ type turnstileCheckResponse struct {
 	Success bool `json:"success"`
 }
 
-func TurnstileCheck() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		if common.TurnstileCheckEnabled {
-			session := sessions.Default(c)
-			turnstileChecked := session.Get("turnstile")
-			if turnstileChecked != nil {
-				c.Next()
-				return
-			}
-			response := c.Query("turnstile")
-			if response == "" {
-				c.JSON(http.StatusOK, gin.H{
-					"success": false,
-					"message": "Turnstile token 为空",
-				})
-				c.Abort()
-				return
-			}
-			rawRes, err := http.PostForm("https://challenges.cloudflare.com/turnstile/v0/siteverify", url.Values{
-				"secret":   {common.TurnstileSecretKey},
-				"response": {response},
-				"remoteip": {c.ClientIP()},
-			})
-			if err != nil {
-				common.SysLog(err.Error())
-				c.JSON(http.StatusOK, gin.H{
-					"success": false,
-					"message": err.Error(),
-				})
-				c.Abort()
-				return
-			}
-			defer rawRes.Body.Close()
-			var res turnstileCheckResponse
-			err = json.NewDecoder(rawRes.Body).Decode(&res)
-			if err != nil {
-				common.SysLog(err.Error())
-				c.JSON(http.StatusOK, gin.H{
-					"success": false,
-					"message": err.Error(),
-				})
-				c.Abort()
-				return
-			}
-			if !res.Success {
-				c.JSON(http.StatusOK, gin.H{
-					"success": false,
-					"message": "Turnstile 校验失败，请刷新重试！",
-				})
-				c.Abort()
-				return
-			}
-			session.Set("turnstile", true)
-			err = session.Save()
-			if err != nil {
-				c.JSON(http.StatusOK, gin.H{
-					"message": "无法保存会话信息，请重试",
-					"success": false,
-				})
-				return
+var turnstileHTTPClient = &http.Client{Timeout: 8 * time.Second}
+
+func turnstileSettings(registration bool) (enabled bool, secret string) {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	return common.TurnstileCheckEnabled || (registration && common.RegistrationTurnstileEnabled), common.TurnstileSecretKey
+}
+
+func verifyTurnstile(c *gin.Context, secret string) bool {
+	token := c.Query("turnstile")
+	if token == "" {
+		c.AbortWithStatusJSON(http.StatusOK, gin.H{"success": false, "message": "Turnstile token 为空"})
+		return false
+	}
+	form := url.Values{
+		"secret":   {secret},
+		"response": {token},
+		"remoteip": {common.AuthClientIP(c.Request)},
+	}
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost,
+		"https://challenges.cloudflare.com/turnstile/v0/siteverify", strings.NewReader(form.Encode()))
+	if err == nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		var res *http.Response
+		res, err = turnstileHTTPClient.Do(req)
+		if err == nil {
+			defer res.Body.Close()
+			var result turnstileCheckResponse
+			err = common.DecodeJson(res.Body, &result)
+			if err == nil && res.StatusCode == http.StatusOK && result.Success {
+				return true
 			}
 		}
-		c.Next()
+	}
+	if err != nil {
+		common.SysLog(err.Error())
+	}
+	c.AbortWithStatusJSON(http.StatusOK, gin.H{"success": false, "message": "Turnstile 校验失败，请刷新重试！"})
+	return false
+}
+
+func LoginTurnstileCheck() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if enabled, secret := turnstileSettings(false); enabled {
+			verifyTurnstile(c, secret)
+		}
+	}
+}
+
+func RegistrationTurnstileCheck() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if enabled, secret := turnstileSettings(true); enabled {
+			verifyTurnstile(c, secret)
+		}
+	}
+}
+
+// Other dashboard operations retain the existing session challenge contract.
+func TurnstileCheck() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		enabled, secret := turnstileSettings(false)
+		if !enabled {
+			return
+		}
+		session := sessions.Default(c)
+		if session.Get("turnstile") != nil || !verifyTurnstile(c, secret) {
+			return
+		}
+		session.Set("turnstile", true)
+		if err := session.Save(); err != nil {
+			c.AbortWithStatusJSON(http.StatusOK, gin.H{"success": false, "message": "无法保存会话信息，请重试"})
+		}
 	}
 }

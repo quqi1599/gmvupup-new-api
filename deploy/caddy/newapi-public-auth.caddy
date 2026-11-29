@@ -1,0 +1,14 @@
+# Include this snippet file once at Caddyfile top level. In each site that
+# proxies New API authentication, import newapi_public_auth inside a route
+# before its generic API proxy. Keep existing upstream routes in place.
+# Use Caddy's trusted_proxies, trusted_proxies_strict and client_ip_headers
+# for the site's actual CDN. The app trusts this loopback Caddy peer by default.
+(newapi_public_auth) {
+	@newapi_public_auth {
+		method POST
+		path /api/user/login /api/user/register
+	}
+	reverse_proxy @newapi_public_auth 127.0.0.1:3000 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}

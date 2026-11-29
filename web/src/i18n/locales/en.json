@@ -50,6 +50,7 @@
     "请求拒绝": "Rejected requests",
     "估算输出速度：输出 token ÷ 整次用时（旧日志为秒级）": "Estimated end-to-end throughput: output tokens ÷ total time (old logs have second precision)",
     "整程输出速度：输出 token ÷ 整次用时": "End-to-end throughput: output tokens ÷ total time",
+    "注册时启用 Turnstile 校验": "Require Turnstile for registration",
     "未完成": "Incomplete",
     "响应终态": "Response outcome",
     "用量来源": "Usage source",

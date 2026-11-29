@@ -138,17 +138,19 @@ func findSubstring(s, substr string) bool {
 func resetSessionCookieSettingsAfterTest(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
+		sessionCookieAuto = true
 		SessionCookieSecure = false
 		SessionCookieTrustedURLs = nil
 	})
 }
 
-func TestInitSessionCookieSettingsDefaultsToInsecure(t *testing.T) {
+func TestInitSessionCookieSettingsDefaultsToAutomatic(t *testing.T) {
 	resetSessionCookieSettingsAfterTest(t)
 	t.Setenv("SESSION_COOKIE_SECURE", "")
 	t.Setenv("SESSION_COOKIE_TRUSTED_URL", "")
 
 	require.NoError(t, InitSessionCookieSettings())
+	assert.True(t, sessionCookieAuto)
 	assert.False(t, SessionCookieSecure)
 	assert.Empty(t, SessionCookieTrustedURLs)
 }

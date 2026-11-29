@@ -67,7 +67,7 @@ func LogStartupSuccess(startTime time.Time, port string) {
 	LogWriterMu.RLock()
 	defer LogWriterMu.RUnlock()
 
-	if SessionCookieSecure == false {
+	if !SessionCookieSecure && !sessionCookieAuto {
 		// log warning if session cookie is not secure
 		fmt.Fprintf(gin.DefaultWriter, "\n")
 		fmt.Fprintf(gin.DefaultWriter, "  \033[33mWarning: Session cookie is not secure. Please set SESSION_COOKIE_SECURE=true in production.\033[0m\n")

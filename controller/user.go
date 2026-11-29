@@ -69,6 +69,8 @@ func Login(c *gin.Context) {
 		return
 	}
 
+	common.SetContextKey(c, constant.ContextKeyLoginVerified, true)
+
 	// 检查是否启用2FA
 	if model.IsTwoFAEnabled(user.Id) {
 		// 设置pending session，等待2FA验证

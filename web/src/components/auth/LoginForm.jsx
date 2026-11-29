@@ -88,6 +88,13 @@ const LoginForm = () => {
   const [turnstileEnabled, setTurnstileEnabled] = useState(false);
   const [turnstileSiteKey, setTurnstileSiteKey] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0);
+  const resetTurnstile = () => {
+    if (turnstileEnabled) {
+      setTurnstileToken('');
+      setTurnstileWidgetKey((key) => key + 1);
+    }
+  };
   const [showWeChatLoginModal, setShowWeChatLoginModal] = useState(false);
   const [showEmailLogin, setShowEmailLogin] = useState(false);
   const [wechatLoading, setWechatLoading] = useState(false);
@@ -265,6 +272,7 @@ const LoginForm = () => {
     } catch (error) {
       showError('登录失败，请重试');
     } finally {
+      resetTurnstile();
       setLoginLoading(false);
     }
   }
@@ -968,6 +976,8 @@ const LoginForm = () => {
         {turnstileEnabled && (
           <div className='flex justify-center mt-6'>
             <Turnstile
+              key={turnstileWidgetKey}
+              onExpire={() => setTurnstileToken('')}
               sitekey={turnstileSiteKey}
               onVerify={(token) => {
                 setTurnstileToken(token);

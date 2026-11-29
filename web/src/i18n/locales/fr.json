@@ -6,6 +6,7 @@
     "首字": "Premier jeton",
     "耗时": "Durée",
     "异步": "Asynchrone",
+    "注册时启用 Turnstile 校验": "Exiger la vérification Turnstile à l’inscription",
     "未完成": "Incomplet",
     "响应终态": "État final de la réponse",
     "用量来源": "Source de l’utilisation",

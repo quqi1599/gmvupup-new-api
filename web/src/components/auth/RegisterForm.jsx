@@ -84,9 +84,8 @@ const RegisterForm = () => {
   const { username, password, password2 } = inputs;
   const [userState, userDispatch] = useContext(UserContext);
   const [statusState] = useContext(StatusContext);
-  const [turnstileEnabled, setTurnstileEnabled] = useState(false);
-  const [turnstileSiteKey, setTurnstileSiteKey] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileWidgetKey, setTurnstileWidgetKey] = useState(0);
   const [showWeChatLoginModal, setShowWeChatLoginModal] = useState(false);
   const [showEmailRegister, setShowEmailRegister] = useState(false);
   const [wechatLoading, setWechatLoading] = useState(false);
@@ -141,15 +140,18 @@ const RegisterForm = () => {
       hasCustomOAuthProviders,
   );
 
+  const globalTurnstile = Boolean(status.turnstile_check);
+  const registrationTurnstile = globalTurnstile || Boolean(status.registration_turnstile);
+  const passwordFormVisible = showEmailRegister || !hasOAuthRegisterOptions;
+  const resetTurnstile = () => {
+    setTurnstileToken('');
+    setTurnstileWidgetKey((key) => key + 1);
+  };
+
   const [showEmailVerification, setShowEmailVerification] = useState(false);
 
   useEffect(() => {
     setShowEmailVerification(!!status?.email_verification);
-    if (status?.turnstile_check) {
-      setTurnstileEnabled(true);
-      setTurnstileSiteKey(status.turnstile_site_key);
-    }
-
     // 从 status 获取用户协议和隐私政策的启用状态
     setHasUserAgreement(status?.user_agreement_enabled || false);
     setHasPrivacyPolicy(status?.privacy_policy_enabled || false);
@@ -183,7 +185,7 @@ const RegisterForm = () => {
   };
 
   const onSubmitWeChatVerificationCode = async () => {
-    if (turnstileEnabled && turnstileToken === '') {
+    if (globalTurnstile && turnstileToken === '') {
       showInfo('请稍后几秒重试，Turnstile 正在检查用户环境！');
       return;
     }
@@ -225,7 +227,7 @@ const RegisterForm = () => {
       return;
     }
     if (username && password) {
-      if (turnstileEnabled && turnstileToken === '') {
+      if (registrationTurnstile && turnstileToken === '') {
         showInfo('请稍后几秒重试，Turnstile 正在检查用户环境！');
         return;
       }
@@ -249,6 +251,7 @@ const RegisterForm = () => {
       } catch (error) {
         showError('注册失败，请重试');
       } finally {
+        if (registrationTurnstile) resetTurnstile();
         setRegisterLoading(false);
       }
     }
@@ -256,15 +259,15 @@ const RegisterForm = () => {
 
   const sendVerificationCode = async () => {
     if (inputs.email === '') return;
-    if (turnstileEnabled && turnstileToken === '') {
+    if (globalTurnstile && turnstileToken === '') {
       showInfo('请稍后几秒重试，Turnstile 正在检查用户环境！');
       return;
     }
     setVerificationCodeLoading(true);
     try {
-      const res = await API.get(
-        `/api/verification?email=${encodeURIComponent(inputs.email)}&turnstile=${turnstileToken}`,
-      );
+      const query = new URLSearchParams({ email: inputs.email });
+      if (globalTurnstile) query.set('turnstile', turnstileToken);
+      const res = await API.get(`/api/verification?${query}`);
       const { success, message } = res.data;
       if (success) {
         showSuccess('验证码发送成功，请检查你的邮箱！');
@@ -275,6 +278,7 @@ const RegisterForm = () => {
     } catch (error) {
       showError('发送验证码失败，请重试');
     } finally {
+      if (globalTurnstile) resetTurnstile();
       setVerificationCodeLoading(false);
     }
   };
@@ -781,16 +785,17 @@ const RegisterForm = () => {
         style={{ top: '50%', left: '-120px' }}
       />
       <div className='w-full max-w-sm mt-[60px]'>
-        {showEmailRegister ||
-        !hasOAuthRegisterOptions
+        {passwordFormVisible
           ? renderEmailRegisterForm()
           : renderOAuthOptions()}
         {renderWeChatLoginModal()}
 
-        {turnstileEnabled && (
+        {(globalTurnstile || (passwordFormVisible && registrationTurnstile)) && (
           <div className='flex justify-center mt-6'>
             <Turnstile
-              sitekey={turnstileSiteKey}
+              key={turnstileWidgetKey}
+              onExpire={() => setTurnstileToken('')}
+              sitekey={status.turnstile_site_key}
               onVerify={(token) => {
                 setTurnstileToken(token);
               }}

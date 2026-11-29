@@ -6,6 +6,7 @@
     "首字": "Token đầu tiên",
     "耗时": "Thời lượng",
     "异步": "Bất đồng bộ",
+    "注册时启用 Turnstile 校验": "Yêu cầu xác minh Turnstile khi đăng ký",
     "未完成": "Chưa hoàn tất",
     "响应终态": "Trạng thái cuối phản hồi",
     "用量来源": "Nguồn số liệu sử dụng",
