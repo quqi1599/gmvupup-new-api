@@ -293,6 +293,14 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 }
 
 func TokenAuth() func(c *gin.Context) {
+	return tokenAuth(model.ValidateUserToken)
+}
+
+func TokenAuthForTaskQuery() func(c *gin.Context) {
+	return tokenAuth(model.ValidateUserTokenForTaskQuery)
+}
+
+func tokenAuth(validate func(string) (*model.Token, error)) func(c *gin.Context) {
 	return func(c *gin.Context) {
 		// Protocol negotiation alone must not replace an existing credential.
 		if key := websocketAPIKey(c.Request.Header); key != "" {
@@ -327,7 +335,7 @@ func TokenAuth() func(c *gin.Context) {
 		key = strings.TrimPrefix(key, "sk-")
 		parts := strings.Split(key, "-")
 		key = parts[0]
-		token, err := model.ValidateUserToken(key)
+		token, err := validate(key)
 		if token != nil {
 			id := c.GetInt("id")
 			if id == 0 {

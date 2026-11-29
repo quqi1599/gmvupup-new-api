@@ -1,12 +1,35 @@
 package common
 
-import "github.com/QuantumNous/new-api/constant"
+import (
+	"net/url"
+	"strings"
+
+	"github.com/QuantumNous/new-api/constant"
+)
+
+// TokenHub3DBaseURLAllowed confines task credentials to the mainland TokenHub
+// service. An empty channel URL uses the built-in default.
+func TokenHub3DBaseURLAllowed(base string) bool {
+	if base == "" {
+		return true
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme != "https" || !strings.EqualFold(u.Hostname(), "tokenhub.tencentmaas.com") ||
+		(u.Port() != "" && u.Port() != "443") || u.User != nil || u.RawPath != "" || u.RawQuery != "" ||
+		u.ForceQuery || strings.Contains(base, "#") {
+		return false
+	}
+	path := strings.TrimSuffix(u.Path, "/")
+	return path == "" || path == "/v1"
+}
 
 // GetEndpointTypesByChannelType returns preferred endpoints for a channel and model.
 // TypeSafe exposes only decisions; other channels may include OpenAI-compatible endpoints.
 func GetEndpointTypesByChannelType(channelType int, modelName string) []constant.EndpointType {
 	var endpointTypes []constant.EndpointType
 	switch channelType {
+	case constant.ChannelTypeTokenHub3D:
+		return []constant.EndpointType{constant.EndpointTypeTokenHub3D}
 	case constant.ChannelTypeTypeSafe:
 		return []constant.EndpointType{constant.EndpointTypeDecisions}
 	case constant.ChannelTypeJina:

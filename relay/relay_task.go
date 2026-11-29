@@ -99,6 +99,9 @@ func ResolveOriginTask(c *gin.Context, info *relaycommon.RelayInfo) *dto.TaskErr
 	if !exist {
 		return service.TaskErrorWrapperLocal(errors.New("task_origin_not_exist"), "task_not_exist", http.StatusBadRequest)
 	}
+	if originTask.Platform == constant.TaskPlatformTokenHub3D {
+		return service.TaskErrorWrapperLocal(errors.New("3D tasks do not support video remix"), "invalid_request", http.StatusBadRequest)
+	}
 
 	// 从原始任务推导模型名称
 	if info.OriginModelName == "" {
@@ -207,6 +210,9 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if err := helper.ModelMappedHelper(c, info, nil); err != nil {
 		return nil, service.TaskErrorWrapperLocal(err, "model_mapping_failed", http.StatusBadRequest)
 	}
+	if platform == constant.TaskPlatformTokenHub3D && info.UpstreamModelName != constant.TokenHub3DModel {
+		return nil, service.TaskErrorWrapperLocal(errors.New("TokenHub 3D channel must map to hy-3d-3.6"), "model_mapping_failed", http.StatusBadRequest)
+	}
 
 	// 3. 预生成公开 task ID（仅首次）
 	if info.PublicTaskID == "" {
@@ -217,7 +223,13 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	info.OriginModelName = modelName
 	priceData, err := helper.ModelPriceHelperPerCall(c, info)
 	if err != nil {
+		if platform == constant.TaskPlatformTokenHub3D {
+			return nil, service.TaskErrorWrapperLocal(err, "model_price_error", http.StatusBadRequest)
+		}
 		return nil, service.TaskErrorWrapper(err, "model_price_error", http.StatusBadRequest)
+	}
+	if platform == constant.TaskPlatformTokenHub3D && !priceData.UsePrice {
+		return nil, service.TaskErrorWrapperLocal(errors.New("configure a per-task model price for Hy3D 3.6"), "model_price_error", http.StatusBadRequest)
 	}
 	info.PriceData = priceData
 
@@ -257,7 +269,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	if err != nil {
 		return nil, taskErrorFromDoRequest(err)
 	}
-	if resp != nil && resp.StatusCode != http.StatusOK {
+	if resp != nil && platform != constant.TaskPlatformTokenHub3D && resp.StatusCode != http.StatusOK {
 		return nil, taskErrorFromUpstreamResponse(resp)
 	}
 
@@ -421,6 +433,9 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 	}
 
 	isOpenAIVideoAPI := strings.HasPrefix(c.Request.RequestURI, "/v1/videos/")
+	if originTask.Platform == constant.TaskPlatformTokenHub3D {
+		return nil, service.TaskErrorWrapperLocal(errors.New("use the TokenHub 3D query endpoint for this task"), "invalid_request", http.StatusBadRequest)
+	}
 
 	// Gemini/Vertex 支持实时查询：用户 fetch 时直接从上游拉取最新状态
 	realtimeResp, err := tryRealtimeFetch(c.Request.Context(), originTask, isOpenAIVideoAPI)

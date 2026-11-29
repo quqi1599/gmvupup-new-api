@@ -437,6 +437,9 @@ func validateChannel(channel *model.Channel, isAdd bool) error {
 	if channel == nil {
 		return fmt.Errorf("channel cannot be empty")
 	}
+	if channel.Type == constant.ChannelTypeTokenHub3D && !common.TokenHub3DBaseURLAllowed(channel.GetBaseURL()) {
+		return fmt.Errorf("TokenHub 3D base URL must be the official HTTPS TokenHub endpoint")
+	}
 
 	// 校验 channel settings
 	if err := channel.ValidateSettings(); err != nil {

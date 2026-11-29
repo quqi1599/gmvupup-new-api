@@ -1199,6 +1199,9 @@ func RelayTask(c *gin.Context) {
 		ModelName:  relayInfo.OriginModelName,
 		Retry:      common.GetPointer(0),
 	}
+	if c.Request.URL.Path == constant.TokenHub3DSubmitPath {
+		retryParam.RequiredEndpointType = constant.EndpointTypeTokenHub3D
+	}
 
 	for ; retryParam.GetRetry() <= common.RetryTimes; retryParam.IncreaseRetry() {
 		var channel *model.Channel
@@ -1262,11 +1265,6 @@ func RelayTask(c *gin.Context) {
 
 	// ── 成功：结算 + 日志 + 插入任务 ──
 	if taskErr == nil {
-		if settleErr := service.SettleBilling(c, relayInfo, result.Quota); settleErr != nil {
-			common.SysError("settle task billing error: " + settleErr.Error())
-		}
-		service.LogTaskConsumption(c, relayInfo)
-
 		task := model.InitTask(result.Platform, relayInfo)
 		task.PrivateData.UpstreamTaskID = result.UpstreamTaskID
 		task.PrivateData.BillingSource = relayInfo.BillingSource
@@ -1283,6 +1281,26 @@ func RelayTask(c *gin.Context) {
 		task.Quota = result.Quota
 		task.Data = result.TaskData
 		task.Action = relayInfo.Action
+		isTokenHub3D := result.Platform == constant.TaskPlatformTokenHub3D
+		if isTokenHub3D {
+			task.PrivateData.TokenHub3DKey = model.TokenHub3DKeyFingerprint(relayInfo.ApiKey)
+			if err := task.Insert(); err != nil {
+				common.SysError("insert TokenHub 3D task failed")
+				taskErr = service.TaskErrorWrapperLocal(errors.New("TokenHub acknowledged the job but its lookup ID could not be saved"), "tokenhub_3d_receipt_unavailable", http.StatusServiceUnavailable)
+				taskErr.SkipRetry = true
+				respondTaskError(c, taskErr)
+				return
+			}
+		}
+		if settleErr := service.SettleBilling(c, relayInfo, result.Quota); settleErr != nil {
+			common.SysError("settle task billing error: " + settleErr.Error())
+		}
+		service.LogTaskConsumption(c, relayInfo)
+		if isTokenHub3D {
+			c.Header("Cache-Control", "no-store")
+			c.Data(http.StatusOK, "application/json", result.TaskData)
+			return
+		}
 		if insertErr := task.Insert(); insertErr != nil {
 			common.SysError("insert task error: " + insertErr.Error())
 		}

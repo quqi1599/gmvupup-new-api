@@ -56,7 +56,8 @@ const (
 	ChannelTypeReplicate      = 56
 	ChannelTypeCodex          = 57
 	ChannelTypeTypeSafe       = 64 // Keep IDs 58-63 reserved for upstream channel types.
-	ChannelTypeDummy               // this one is only for count, do not add any channel after this
+	ChannelTypeTokenHub3D     = 65
+	ChannelTypeDummy          // this one is only for count, do not add any channel after this
 
 )
 
@@ -121,9 +122,11 @@ var ChannelBaseURLs = []string{
 	"https://chatgpt.com",                       //57
 	"", "", "", "", "", "",                      //58-63 reserved
 	"https://api.typesafe.ai", //64
+	TokenHub3DBaseURL,         //65
 }
 
 var ChannelTypeNames = map[int]string{
+	ChannelTypeTokenHub3D:     "Tencent TokenHub 3D",
 	ChannelTypeTypeSafe:       "TypeSafe / Jev",
 	ChannelTypeUnknown:        "Unknown",
 	ChannelTypeOpenAI:         "OpenAI",

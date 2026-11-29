@@ -79,6 +79,9 @@ func PathToPreferredChannelTypes(path string) []int {
 }
 
 func PathToRequiredEndpointType(path string) constant.EndpointType {
+	if path == constant.TokenHub3DSubmitPath {
+		return constant.EndpointTypeTokenHub3D
+	}
 	if path == "/v1/embeddings" || strings.HasPrefix(path, "/v1/engines/") && strings.HasSuffix(path, "/embeddings") {
 		return constant.EndpointTypeEmbeddings
 	}

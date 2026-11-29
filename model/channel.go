@@ -917,6 +917,10 @@ func (channel *Channel) SupportsEndpointType(endpointType constant.EndpointType)
 	if channel == nil || endpointType == "" {
 		return channel != nil && endpointType == ""
 	}
+	if channel.Type == constant.ChannelTypeTokenHub3D || endpointType == constant.EndpointTypeTokenHub3D {
+		return channel.Type == constant.ChannelTypeTokenHub3D && endpointType == constant.EndpointTypeTokenHub3D &&
+			common.TokenHub3DBaseURLAllowed(channel.GetBaseURL())
+	}
 	// The Anthropic adapter only exposes Messages and cannot convert an
 	// embedding request. Other adapters retain their existing capabilities.
 	if endpointType == constant.EndpointTypeResponsesWebSocket {

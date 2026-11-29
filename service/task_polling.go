@@ -283,6 +283,10 @@ func TaskPollingLoop() {
 					nullTaskIds = append(nullTaskIds, task.ID)
 					continue
 				}
+				if platform == constant.TaskPlatformTokenHub3D {
+					// The same provider IDs may appear under distinct accounts.
+					upstreamID = task.TaskID
+				}
 				taskM[upstreamID] = task
 				taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], upstreamID)
 			}
@@ -507,6 +511,10 @@ func updateVideoTasks(ctx context.Context, platform constant.TaskPlatform, chann
 	}
 	cacheGetChannel, err := model.CacheGetChannel(channelId)
 	if err != nil {
+		if platform == constant.TaskPlatformTokenHub3D {
+			// The timeout sweeper owns terminal failure and the refund.
+			return errors.New("TokenHub 3D task channel is unavailable")
+		}
 		// Collect DB primary key IDs for bulk update (taskIds are upstream IDs, not task_id column values)
 		var failedIDs []int64
 		for _, upstreamID := range taskIds {
@@ -581,6 +589,14 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 	if privateData.Key != "" {
 		key = privateData.Key
 	}
+	isTokenHub3D := task.Platform == constant.TaskPlatformTokenHub3D
+	if isTokenHub3D {
+		var err error
+		key, err = tokenHub3DTaskKey(ch, privateData.TokenHub3DKey)
+		if err != nil {
+			return err
+		}
+	}
 	requestCtx, cancel := context.WithTimeout(ctx, taskPollingRequestTimeout())
 	defer cancel()
 	resp, err := fetchTaskWithContext(requestCtx, adaptor, baseURL, key, map[string]any{
@@ -590,20 +606,33 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 	if err != nil {
 		return fmt.Errorf("fetchTask failed for task %s: %w", taskId, err)
 	}
+	if isTokenHub3D {
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.LimitReader(resp.Body, constant.TokenHub3DResponseLimit+1), resp.Body}
+	}
 	defer resp.Body.Close()
 	responseBody, err := readTaskPollingBody(requestCtx, resp)
 	if err != nil {
 		return fmt.Errorf("readAll failed for task %s: %w", taskId, err)
 	}
 
-	logger.LogDebug(ctx, fmt.Sprintf("updateVideoSingleTask response: %s", string(responseBody)))
+	if isTokenHub3D {
+		responseBody, err = normalizeTokenHub3DPoll(task, resp, responseBody)
+		if err != nil {
+			return err
+		}
+	} else {
+		logger.LogDebug(ctx, fmt.Sprintf("updateVideoSingleTask response: %s", string(responseBody)))
+	}
 
 	snap := task.Snapshot()
 
 	taskResult := &relaycommon.TaskInfo{}
 	// try parse as New API response format
 	var responseItems dto.TaskResponse[model.Task]
-	if err = common.Unmarshal(responseBody, &responseItems); err == nil && responseItems.IsSuccess() {
+	if !isTokenHub3D && common.Unmarshal(responseBody, &responseItems) == nil && responseItems.IsSuccess() {
 		logger.LogDebug(ctx, fmt.Sprintf("updateVideoSingleTask parsed as new api response format: %+v", responseItems))
 		t := responseItems.Data
 		taskResult.TaskID = t.TaskID
@@ -619,9 +648,12 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		}
 	}
 
-	task.Data = redactVideoResponseBody(responseBody)
-
-	logger.LogDebug(ctx, fmt.Sprintf("updateVideoSingleTask taskResult: %+v", taskResult))
+	if isTokenHub3D {
+		task.Data = responseBody
+	} else {
+		task.Data = redactVideoResponseBody(responseBody)
+		logger.LogDebug(ctx, fmt.Sprintf("updateVideoSingleTask taskResult: %+v", taskResult))
+	}
 
 	now := time.Now().Unix()
 	if taskResult.Status == "" {
@@ -678,7 +710,9 @@ func updateVideoSingleTask(ctx context.Context, adaptor TaskPollingAdaptor, ch *
 		}
 		shouldSettle = true
 	case model.TaskStatusFailure:
-		logger.LogJson(ctx, fmt.Sprintf("Task %s failed", taskId), task)
+		if !isTokenHub3D {
+			logger.LogJson(ctx, fmt.Sprintf("Task %s failed", taskId), task)
+		}
 		task.Status = model.TaskStatusFailure
 		task.Progress = taskcommon.ProgressComplete
 		if task.FinishTime == 0 {

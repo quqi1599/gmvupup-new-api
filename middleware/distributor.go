@@ -517,6 +517,13 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 	if c.Request != nil && types.PathToRequiredEndpointType(c.Request.URL.Path) == constant.EndpointTypeEmbeddings && !channel.SupportsEndpointType(constant.EndpointTypeEmbeddings) {
 		return types.NewEmbeddingRouteUnsupportedError()
 	}
+	if c.Request != nil {
+		required := types.PathToRequiredEndpointType(c.Request.URL.Path)
+		if (required == constant.EndpointTypeTokenHub3D && !channel.SupportsEndpointType(required)) ||
+			(channel.Type == constant.ChannelTypeTokenHub3D && required != constant.EndpointTypeTokenHub3D) {
+			return types.NewError(errors.New("use the native 3D submit endpoint with a Tencent TokenHub 3D channel and the official base URL"), types.ErrorCodeInvalidRequest, types.ErrOptionWithSkipRetry())
+		}
+	}
 	if err := service.PreflightChannelOutputFormat(c, channel); err != nil {
 		return err
 	}

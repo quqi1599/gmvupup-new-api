@@ -48,6 +48,10 @@ func VideoProxy(c *gin.Context) {
 		videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
 		return
 	}
+	if task.Platform == constant.TaskPlatformTokenHub3D {
+		videoProxyError(c, http.StatusBadRequest, "invalid_request_error", "Use the TokenHub 3D query endpoint for this task")
+		return
+	}
 
 	if task.Status != model.TaskStatusSuccess {
 		videoProxyError(c, http.StatusBadRequest, "invalid_request_error",

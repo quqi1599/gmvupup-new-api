@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 export const CHANNEL_OPTIONS = [
+  { value: 65, color: 'purple', label: '腾讯云 TokenHub 3D' },
   { value: 64, color: 'blue', label: 'TypeSafe / Jev' },
   { value: 1, color: 'green', label: 'OpenAI' },
   {
