@@ -7558,6 +7558,8 @@
     "HTTP API": "HTTP API",
     "Bearer authentication": "Bearer 鉴权",
     "Download OpenAPI": "下载 OpenAPI",
+    "API integration guide": "API 调用指南",
+    "End-to-end examples for chat, images, and video.": "从对话、图片到视频的完整调用示例。",
     "Download guide": "下载接入指南",
     "Example model": "示例模型",
     "Optional": "可选",

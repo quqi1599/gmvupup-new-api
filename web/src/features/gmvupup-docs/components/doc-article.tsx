@@ -44,6 +44,7 @@ import {
 import { API_BASE_URL, DOC_PAGES, type DocTopic } from '../content'
 import { AgentSkills } from './agent-skills'
 import { CodeExamples } from './code-examples'
+import { IntegrationGuide } from './integration-guide'
 import { ModelCatalog } from './model-catalog'
 import { VideoPricing } from './video-pricing'
 
@@ -52,6 +53,8 @@ export function DocArticle(props: { topic: DocTopic }) {
   const data = DOC_PAGES[props.topic]
   const quickStart = props.topic === 'quick-start'
   const errors = props.topic === 'errors'
+  if (props.topic === 'integration-guide') return <IntegrationGuide />
+
   return (
     <>
       <section id='overview' className='gmv-doc-overview'>
@@ -104,7 +107,14 @@ export function DocArticle(props: { topic: DocTopic }) {
             <p className='gmv-doc-paragraph'>
               {t(
                 'Use full request URLs in cURL. Do not append /v1 twice in an SDK.'
-              )}
+              )}{' '}
+              <Link
+                to='/docs/$topic'
+                params={{ topic: 'integration-guide' }}
+                className='underline underline-offset-4'
+              >
+                {t('API integration guide')}
+              </Link>
             </p>
           </>
         )}

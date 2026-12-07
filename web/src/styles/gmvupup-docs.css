@@ -353,6 +353,14 @@
 .gmv-doc-section {
   margin-top: 39px;
 }
+.gmv-doc-guide > section {
+  scroll-margin-top: 155px;
+  overflow-wrap: anywhere;
+}
+.gmv-docs .gmv-doc-guide a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .gmv-docs .gmv-doc-section > h2,
 .gmv-doc-section-title h2,
 .gmv-doc-live-catalog > h2 {
