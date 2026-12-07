@@ -326,19 +326,20 @@ func TestSaaSGiftCachedUsageCreditAndFreeze(t *testing.T) {
 }
 
 func TestGiftModelExpansionPreservesRestrictions(t *testing.T) {
-	for _, name := range []string{SaaSGiftModel, SaaSGiftFlashModel, SaaSGiftGLM54Model} {
+	for _, name := range []string{SaaSGiftModel, SaaSGiftFlashModel, SaaSGiftGLM54Model, SaaSGiftGSFlashModel} {
 		assert.True(t, IsSaaSGiftModel(name))
 	}
-	for _, value := range []string{SaaSGiftModel, SaaSGiftModel + "," + SaaSGiftFlashModel, SaaSGiftModelLimits, SaaSGiftFlashModel + "," + SaaSGiftModel} {
+	for _, value := range []string{SaaSGiftModel, SaaSGiftModel + "," + SaaSGiftFlashModel, SaaSGiftModel + "," + SaaSGiftFlashModel + "," + SaaSGiftGLM54Model, SaaSGiftModelLimits, SaaSGiftFlashModel + "," + SaaSGiftModel} {
 		assert.True(t, validGiftModelLimits(value))
 	}
-	for _, value := range []string{"", SaaSGiftFlashModel, "gpt-4o", SaaSGiftModel + ",gpt-4o", SaaSGiftModel + "," + SaaSGiftModel, SaaSGiftModelLimits + ",", SaaSGiftModel + "," + SaaSGiftGLM54Model, SaaSGiftModel + "," + SaaSGiftFlashModel + "," + SaaSGiftModel} {
+	for _, value := range []string{"", SaaSGiftFlashModel, "gpt-4o", SaaSGiftModel + ",gpt-4o", SaaSGiftModel + "," + SaaSGiftModel, SaaSGiftModelLimits + ",", SaaSGiftModel + "," + SaaSGiftGLM54Model, SaaSGiftModel + "," + SaaSGiftFlashModel + "," + SaaSGiftModel, SaaSGiftModel + "," + SaaSGiftFlashModel + "," + SaaSGiftGSFlashModel, SaaSGiftModelLimits + "," + SaaSGiftGSFlashModel} {
 		assert.False(t, validGiftModelLimits(value))
 	}
 	setupSaaSGiftTest(t)
 	require.NoError(t, DB.Create(&Ability{Group: "双十一", Model: SaaSGiftFlashModel, ChannelId: 2, Enabled: true}).Error)
 	require.NoError(t, DB.Create(&Ability{Group: "双十一", Model: SaaSGiftGLM54Model, ChannelId: 4, Enabled: true}).Error)
-	a := createGift(t, "three-model-wallet")
+	require.NoError(t, DB.Create(&Ability{Group: "双十一", Model: SaaSGiftGSFlashModel, ChannelId: 5, Enabled: true}).Error)
+	a := createGift(t, "four-model-wallet")
 	tok, err := GetTokenById(*a.TokenID)
 	require.NoError(t, err)
 	assert.Equal(t, SaaSGiftModelLimits, tok.ModelLimits)

@@ -20,7 +20,8 @@ const (
 	SaaSGiftModel         = "claude-sonnet-4-6"
 	SaaSGiftFlashModel    = "glm-5.3-flash"
 	SaaSGiftGLM54Model    = "glm-5.4"
-	SaaSGiftModelLimits   = SaaSGiftModel + "," + SaaSGiftFlashModel + "," + SaaSGiftGLM54Model
+	SaaSGiftGSFlashModel  = "gs-flash"
+	SaaSGiftModelLimits   = SaaSGiftModel + "," + SaaSGiftFlashModel + "," + SaaSGiftGLM54Model + "," + SaaSGiftGSFlashModel
 	SaaSGiftActive        = "ACTIVE"
 	SaaSGiftFrozen        = "FROZEN_PENDING_REVIEW"
 )
@@ -553,11 +554,20 @@ func validGiftModelLimits(value string) bool {
 	if !containsGiftModel(names, SaaSGiftModel) || !containsGiftModel(names, SaaSGiftFlashModel) {
 		return false
 	}
-	return len(names) == 2 || (len(names) == 3 && containsGiftModel(names, SaaSGiftGLM54Model))
+	switch len(names) {
+	case 2:
+		return true
+	case 3:
+		return containsGiftModel(names, SaaSGiftGLM54Model)
+	case 4:
+		return containsGiftModel(names, SaaSGiftGLM54Model) && containsGiftModel(names, SaaSGiftGSFlashModel)
+	default:
+		return false
+	}
 }
 
 func IsSaaSGiftModel(name string) bool {
-	return name == SaaSGiftModel || name == SaaSGiftFlashModel || name == SaaSGiftGLM54Model
+	return name == SaaSGiftModel || name == SaaSGiftFlashModel || name == SaaSGiftGLM54Model || name == SaaSGiftGSFlashModel
 }
 
 func containsGiftModel(names []string, name string) bool {
