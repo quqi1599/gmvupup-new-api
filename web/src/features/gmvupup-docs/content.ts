@@ -47,6 +47,7 @@ export type DocPage = {
 }
 export const DOC_IDS = [
   'quick-start',
+  'integration-guide',
   'agent-skills',
   'authentication',
   'models',
@@ -75,6 +76,13 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     notes: [
       'Keep API keys on your server or in environment variables. Never include a live key in frontend code or public repositories.',
     ],
+  },
+  'integration-guide': {
+    title: 'API integration guide',
+    summary: 'End-to-end examples for chat, images, and video.',
+    group: 'start',
+    keywords: 'guide 指南 接入 调用 SDK cURL Python',
+    notes: [],
   },
   'agent-skills': {
     title: 'Agent Skills',

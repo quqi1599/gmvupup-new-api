@@ -46,6 +46,46 @@ import '@/styles/gmvupup-docs.css'
 import { DocArticle } from './components/doc-article'
 import { DocNavigation } from './components/doc-navigation'
 import { DOC_IDS, DOC_PAGES, type DocTopic } from './content'
+import { GUIDE_SECTIONS } from './guide-content'
+
+function getDocSections(topic: DocTopic) {
+  if (topic === 'integration-guide') {
+    return GUIDE_SECTIONS.map((section) => ({
+      id: section.id,
+      label: section.title ?? 'Overview',
+    }))
+  }
+
+  const data = DOC_PAGES[topic]
+  const toc = [
+    {
+      id: 'overview',
+      label: topic === 'quick-start' ? 'Connection details' : 'Overview',
+    },
+  ]
+  if (topic === 'agent-skills') {
+    toc.push({ id: 'skill-copy', label: 'Skill copy area' })
+  }
+  if (topic === 'videos') {
+    toc.push({ id: 'pricing', label: 'Current video pricing' })
+  }
+  if (data.examples) toc.push({ id: 'request', label: 'Request example' })
+  if (data.fields) {
+    toc.push({
+      id: 'parameters',
+      label: topic === 'errors' ? 'Common status codes' : 'Request parameters',
+    })
+  }
+  if (data.response) toc.push({ id: 'response', label: 'Response example' })
+  if (data.followUp) {
+    toc.push({ id: 'polling', label: 'Task polling & download' })
+  }
+  toc.push({ id: 'notes', label: 'Usage notes' })
+  if (topic === 'quick-start') {
+    toc.push({ id: 'next-steps', label: 'Choose your next step' })
+  }
+  return toc
+}
 
 export function GmvupupDocs(props: { topic: DocTopic }) {
   const { t } = useTranslation()
@@ -55,34 +95,7 @@ export function GmvupupDocs(props: { topic: DocTopic }) {
   const index = DOC_IDS.indexOf(props.topic)
   const previous = DOC_IDS[index - 1]
   const next = DOC_IDS[index + 1]
-  const toc = [
-    {
-      id: 'overview',
-      label: props.topic === 'quick-start' ? 'Connection details' : 'Overview',
-    },
-  ]
-  if (props.topic === 'agent-skills') {
-    toc.push({ id: 'skill-copy', label: 'Skill copy area' })
-  }
-  if (props.topic === 'videos') {
-    toc.push({ id: 'pricing', label: 'Current video pricing' })
-  }
-  if (data.examples) toc.push({ id: 'request', label: 'Request example' })
-  if (data.fields) {
-    toc.push({
-      id: 'parameters',
-      label:
-        props.topic === 'errors' ? 'Common status codes' : 'Request parameters',
-    })
-  }
-  if (data.response) toc.push({ id: 'response', label: 'Response example' })
-  if (data.followUp) {
-    toc.push({ id: 'polling', label: 'Task polling & download' })
-  }
-  toc.push({ id: 'notes', label: 'Usage notes' })
-  if (props.topic === 'quick-start') {
-    toc.push({ id: 'next-steps', label: 'Choose your next step' })
-  }
+  const toc = getDocSections(props.topic)
 
   return (
     <div className='gmv-site gmv-docs'>

@@ -20,6 +20,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import {
   BookOpen,
   Bot,
+  FileText,
   Film,
   Image,
   KeyRound,
@@ -40,6 +41,7 @@ import { DOC_IDS, DOC_PAGES, type DocTopic } from '../content'
 
 const icons = {
   'quick-start': BookOpen,
+  'integration-guide': FileText,
   'agent-skills': Bot,
   authentication: KeyRound,
   models: LayoutGrid,

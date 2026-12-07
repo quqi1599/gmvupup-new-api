@@ -103,6 +103,46 @@ beforeEach(async () => {
 })
 
 describe('GMVUPUP documentation', () => {
+  it('opens the full guide from quick start and links to its video section', async () => {
+    const user = userEvent.setup()
+    await renderDocs()
+    const navigation = screen.getByRole('navigation', {
+      name: 'Documentation navigation',
+    })
+    await user.click(
+      within(navigation).getByRole('link', { name: 'API integration guide' })
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'API integration guide' })
+    ).toBeVisible()
+    const link = within(
+      screen.getByRole('navigation', { name: 'On this page' })
+    ).getByRole('link', { name: '5. 提交视频任务并下载' })
+    expect(link).toHaveAttribute('href', '#guide-section-5')
+    expect(
+      screen.getByRole('heading', { name: 'MiniMax-H3' }).closest('section')
+    ).toHaveAttribute('id', 'guide-section-5')
+    const downloads = screen.getAllByRole('link', { name: 'Download guide' })
+    for (const download of downloads) {
+      expect(download).toHaveAttribute('href', '/gmvupup/docs/guide.md')
+    }
+  })
+
+  it('shows all guide code blocks and copies the Bash model query verbatim', async () => {
+    const user = userEvent.setup()
+    await renderDocs('integration-guide')
+    const guide = screen.getByRole('article')
+    const copy = within(guide).getAllByRole('button', { name: 'Copy code' })
+
+    expect(copy).toHaveLength(12)
+    await user.click(copy[0])
+    const code = await navigator.clipboard.readText()
+    expect(code).toContain(
+      "curl -sS --fail-with-body --max-time 30 'https://gmvupup.top/v1/models'"
+    )
+    expect(code).toContain('Authorization: Bearer $GMVUPUP_API_KEY')
+  })
+
   it('copies a universal skill with both video protocols and credential safeguards', async () => {
     const user = userEvent.setup()
     await renderDocs('agent-skills')
