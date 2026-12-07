@@ -131,6 +131,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			sr.Stop(streamErr)
 			return
 		}
+		markFirstResponsesOutput(info, &event)
 		info.ObserveResponsesTerminal(event.Type, event.Response)
 		estimate.observe(&event, data, usage)
 		if info.ClaudeConvertInfo != nil {

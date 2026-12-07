@@ -218,6 +218,9 @@ type RelayInfo struct {
 	PartialStreamError *types.NewAPIError
 	// Used only by monitoring; it does not affect quota or retry decisions.
 	PerformanceCompletionTokens int64
+	// First nonempty model output received by an instrumented relay adapter.
+	// This is independent of the first accepted stream event and its timeout.
+	FirstEffectiveOutputTime time.Time
 
 	ThinkingContentInfo
 	TokenCountMeta
@@ -864,6 +867,12 @@ func (info *RelayInfo) SetFirstResponseTime() {
 	if info.isFirstResponse {
 		info.FirstResponseTime = time.Now()
 		info.isFirstResponse = false
+	}
+}
+
+func (info *RelayInfo) MarkFirstEffectiveOutput() {
+	if info.FirstEffectiveOutputTime.IsZero() {
+		info.FirstEffectiveOutputTime = time.Now()
 	}
 }
 

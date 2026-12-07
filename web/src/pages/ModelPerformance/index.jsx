@@ -147,6 +147,7 @@ function ModelKeyMetrics({ row, t }) {
       completionTone(row.completion_rate),
     ],
     [Timer, '首包 P95', p95(row), 'info'],
+    [Timer, '平均首个有效输出', firstOutput(row, t), 'info'],
     [Gauge, '流式生成速度', speed(row.generation_tps), 'info'],
   ];
   return (
@@ -325,6 +326,14 @@ function OutcomeTags({ row, t }) {
 
 const numeric = (field) => (a, b) => (a[field] ?? -1) - (b[field] ?? -1);
 
+function firstOutput(row, t) {
+  return (
+    <span title={t('首个有效输出样本') + ': ' + count(row.first_output_samples ?? 0)}>
+      {seconds(row.first_output_mean_ms)}
+    </span>
+  );
+}
+
 function MobileMetrics({
   rows,
   t,
@@ -372,6 +381,7 @@ function MobileMetrics({
                   [channels ? '尝试次数' : '最终请求', count(row.samples)],
                   ['完成率', <CompletionBadge value={row.completion_rate} />],
                   ['首包 P95', p95(row)],
+                  ['平均首个有效输出', firstOutput(row, t)],
                   ['流式生成速度', speed(row.generation_tps)],
                   ['平均总用时', seconds(row.mean_duration_ms)],
                 ].map(([label, value]) => (
@@ -492,6 +502,20 @@ export default function ModelPerformance() {
       ),
     },
     {
+      title: (
+        <Tooltip
+          content={t('首个有效输出不含角色、空帧和用量，仅统计完成或正常限长的 OpenAI 兼容流。')}
+        >
+          <span>{t('平均首个有效输出')}</span>
+        </Tooltip>
+      ),
+      dataIndex: 'first_output_mean_ms',
+      width: 150,
+      align: 'right',
+      sorter: numeric('first_output_mean_ms'),
+      render: (_, row) => firstOutput(row, t),
+    },
+    {
       title: t('平均总用时'),
       dataIndex: 'mean_duration_ms',
       width: 114,
@@ -540,7 +564,7 @@ export default function ModelPerformance() {
   const tables = {
     size: 'small',
     className: 'mp-table tabular-nums',
-    scroll: { x: 1120 },
+    scroll: { x: 1270 },
     pagination: { pageSize: 12, hideOnSinglePage: true },
   };
 
@@ -706,6 +730,12 @@ export default function ModelPerformance() {
                     title={t('首包 P95')}
                     snapshot={report}
                     metric='first_p95_ms'
+                    text={seconds}
+                  />
+                  <Trend
+                    title={t('平均首个有效输出')}
+                    snapshot={report}
+                    metric='first_output_mean_ms'
                     text={seconds}
                   />
                   <Trend

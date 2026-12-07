@@ -24,36 +24,38 @@ type ModelPerformanceBucket struct {
 }
 
 type ModelPerformanceCounts struct {
-	Samples      int64
-	Completed    int64
-	Limited      int64
-	Canceled     int64
-	Rejected     int64
-	NoRoute      int64
-	GatewayLimit int64
-	Upstream429  int64 `gorm:"column:upstream_429"`
-	Upstream5xx  int64 `gorm:"column:upstream_5xx"`
-	StreamError  int64
-	OtherError   int64
-	DurationMS   int64 `gorm:"column:duration_ms"`
-	DurationN    int64
-	OutputTokens int64
-	GenerationMS int64 `gorm:"column:generation_ms"`
-	GenerationN  int64
-	First100     int64 `gorm:"column:first_100"`
-	First250     int64 `gorm:"column:first_250"`
-	First500     int64 `gorm:"column:first_500"`
-	First1000    int64 `gorm:"column:first_1000"`
-	First2000    int64 `gorm:"column:first_2000"`
-	First3000    int64 `gorm:"column:first_3000"`
-	First5000    int64 `gorm:"column:first_5000"`
-	First8000    int64 `gorm:"column:first_8000"`
-	First12000   int64 `gorm:"column:first_12000"`
-	First20000   int64 `gorm:"column:first_20000"`
-	First30000   int64 `gorm:"column:first_30000"`
-	First60000   int64 `gorm:"column:first_60000"`
-	First120000  int64 `gorm:"column:first_120000"`
-	FirstOver    int64 `gorm:"column:first_over"`
+	Samples       int64
+	Completed     int64
+	Limited       int64
+	Canceled      int64
+	Rejected      int64
+	NoRoute       int64
+	GatewayLimit  int64
+	Upstream429   int64 `gorm:"column:upstream_429"`
+	Upstream5xx   int64 `gorm:"column:upstream_5xx"`
+	StreamError   int64
+	OtherError    int64
+	DurationMS    int64 `gorm:"column:duration_ms"`
+	DurationN     int64
+	OutputTokens  int64
+	GenerationMS  int64 `gorm:"column:generation_ms"`
+	GenerationN   int64
+	FirstOutputMS int64 `gorm:"column:first_output_ms;not null;default:0"`
+	FirstOutputN  int64 `gorm:"column:first_output_n;not null;default:0"`
+	First100      int64 `gorm:"column:first_100"`
+	First250      int64 `gorm:"column:first_250"`
+	First500      int64 `gorm:"column:first_500"`
+	First1000     int64 `gorm:"column:first_1000"`
+	First2000     int64 `gorm:"column:first_2000"`
+	First3000     int64 `gorm:"column:first_3000"`
+	First5000     int64 `gorm:"column:first_5000"`
+	First8000     int64 `gorm:"column:first_8000"`
+	First12000    int64 `gorm:"column:first_12000"`
+	First20000    int64 `gorm:"column:first_20000"`
+	First30000    int64 `gorm:"column:first_30000"`
+	First60000    int64 `gorm:"column:first_60000"`
+	First120000   int64 `gorm:"column:first_120000"`
+	FirstOver     int64 `gorm:"column:first_over"`
 }
 
 // Each counter is additive across independent processes and time buckets.
@@ -61,6 +63,7 @@ var modelPerformanceCounters = []string{
 	"samples", "completed", "limited", "canceled", "rejected", "no_route",
 	"gateway_limit", "upstream_429", "upstream_5xx", "stream_error", "other_error",
 	"duration_ms", "duration_n", "output_tokens", "generation_ms", "generation_n",
+	"first_output_ms", "first_output_n",
 	"first_100", "first_250", "first_500", "first_1000", "first_2000", "first_3000",
 	"first_5000", "first_8000", "first_12000", "first_20000", "first_30000", "first_60000",
 	"first_120000", "first_over",

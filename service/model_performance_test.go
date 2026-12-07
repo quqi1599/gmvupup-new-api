@@ -183,3 +183,42 @@ func TestModelPerformanceP95AndEmptyDenominators(t *testing.T) {
 	require.True(t, slow.FirstP95Over)
 	require.EqualValues(t, 120000, *slow.FirstP95MS)
 }
+
+func TestModelPerformanceFirstOutputSumsOnlyInstrumentedCompletedStreams(t *testing.T) {
+	db := perfTestDB(t)
+	col := newPerformanceCollector(db)
+	now := time.Now()
+	start := now.Add(-time.Second)
+	key := perfModelID("fixture-model")
+	done := relaycommon.NewStreamStatus()
+	done.SetEndReason(relaycommon.StreamEndReasonDone, nil)
+	info := &relaycommon.RelayInfo{IsStream: true, StartTime: start,
+		FirstResponseTime: start.Add(120 * time.Millisecond), StreamStatus: done}
+	record := func(at time.Time, err *types.NewAPIError, bucket time.Time) {
+		info.FirstEffectiveOutputTime = at
+		col.record(key, 0, performanceObservation(info, err, false, start, now), bucket)
+	}
+	// Two unequal buckets, one pre-instrumentation sample and one failed
+	// partial stream. They must not turn the weighted mean into an average
+	// of bucket averages or affect the existing first-event histogram.
+	record(start.Add(300*time.Millisecond), nil, now.Add(-10*time.Minute))
+	record(start.Add(600*time.Millisecond), nil, now)
+	record(start.Add(900*time.Millisecond), nil, now)
+	record(time.Time{}, nil, now)
+	info.PartialStreamError = upstreamPerformanceError(502)
+	record(start.Add(400*time.Millisecond), info.PartialStreamError, now)
+	require.NoError(t, col.flush(context.Background(), now))
+	rows, err := model.ReadModelPerformance(context.Background(), db, now.Add(-time.Hour).Unix(), now.Unix(), key.key, false)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	got := modelPerformanceRow(rows[0])
+	require.EqualValues(t, 3, got.FirstOutputSamples)
+	require.EqualValues(t, 600, *got.FirstOutputMeanMS)
+	require.EqualValues(t, 4, got.FirstSamples)
+	require.EqualValues(t, 250, *got.FirstP95MS)
+	require.EqualValues(t, 4, got.Completed)
+	require.EqualValues(t, 1, got.StreamError)
+	empty := modelPerformanceRow(model.ModelPerformanceRollup{})
+	require.Nil(t, empty.FirstOutputMeanMS)
+	require.Zero(t, empty.FirstOutputSamples)
+}

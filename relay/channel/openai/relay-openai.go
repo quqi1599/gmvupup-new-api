@@ -187,6 +187,9 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 		if !sr.Accept() {
 			return
 		}
+		if info.FirstEffectiveOutputTime.IsZero() && chatHasEffectiveOutput(parsedEvent) {
+			info.MarkFirstEffectiveOutput()
+		}
 		metadataOnlyStream = metadataOnlyStream && chatStreamMetadataOnly(parsedEvent)
 		terminalObserver.observeChatTerminal(info, data, &terminalUsage)
 		// Retain the current accepted frame before flushing the prior buffered

@@ -167,6 +167,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		if !sr.Accept() {
 			return
 		}
+		markFirstResponsesOutput(info, &streamResponse)
 		if err := sendResponsesStreamData(c, streamResponse, data); err != nil {
 			deliveryFailure = helper.DownstreamStreamError(c, info, err)
 			sr.Stop(err)

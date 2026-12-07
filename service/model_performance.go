@@ -40,12 +40,14 @@ const (
 )
 
 type perfObservation struct {
-	outcome      perfOutcome
-	durationMS   int64
-	firstMS      int64
-	hasFirst     bool
-	tokens       int64
-	generationMS int64
+	outcome        perfOutcome
+	durationMS     int64
+	firstMS        int64
+	hasFirst       bool
+	firstOutputMS  int64
+	hasFirstOutput bool
+	tokens         int64
+	generationMS   int64
 }
 
 var perfFirstBounds = [...]int64{100, 250, 500, 1_000, 2_000, 3_000, 5_000, 8_000, 12_000, 20_000, 30_000, 60_000, 120_000}
@@ -90,6 +92,10 @@ func addPerfObservation(c *model.ModelPerformanceCounts, obs perfObservation) {
 		bins := perfFirstCounts(c)
 		i := sort.Search(len(perfFirstBounds), func(i int) bool { return obs.firstMS <= perfFirstBounds[i] })
 		*bins[i]++
+	}
+	if obs.hasFirstOutput && obs.firstOutputMS >= 0 {
+		c.FirstOutputMS += obs.firstOutputMS
+		c.FirstOutputN++
 	}
 	if obs.tokens > 0 && obs.tokens <= 16*1024*1024 && obs.generationMS > 0 {
 		c.OutputTokens += obs.tokens

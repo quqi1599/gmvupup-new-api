@@ -12,30 +12,32 @@ import (
 var ErrInvalidModelPerformanceModel = errors.New("invalid model performance filter")
 
 type ModelPerformanceRow struct {
-	Model          string   `json:"model,omitempty"`
-	ChannelID      int      `json:"channel_id,omitempty"`
-	ChannelName    string   `json:"channel_name,omitempty"`
-	BucketStart    int64    `json:"bucket_start,omitempty"`
-	LastSeen       int64    `json:"last_seen"`
-	Samples        int64    `json:"samples"`
-	Completed      int64    `json:"completed"`
-	Limited        int64    `json:"limited"`
-	Canceled       int64    `json:"canceled"`
-	Rejected       int64    `json:"rejected"`
-	NoRoute        int64    `json:"no_route"`
-	GatewayLimit   int64    `json:"gateway_limit"`
-	Upstream429    int64    `json:"upstream_429"`
-	Upstream5xx    int64    `json:"upstream_5xx"`
-	StreamError    int64    `json:"stream_error"`
-	OtherError     int64    `json:"other_error"`
-	Eligible       int64    `json:"eligible"`
-	CompletionRate *float64 `json:"completion_rate"`
-	MeanDurationMS *float64 `json:"mean_duration_ms"`
-	FirstP95MS     *int64   `json:"first_p95_ms"`
-	FirstP95Over   bool     `json:"first_p95_over"`
-	FirstSamples   int64    `json:"first_samples"`
-	GenerationTPS  *float64 `json:"generation_tps"`
-	SpeedSamples   int64    `json:"speed_samples"`
+	Model              string   `json:"model,omitempty"`
+	ChannelID          int      `json:"channel_id,omitempty"`
+	ChannelName        string   `json:"channel_name,omitempty"`
+	BucketStart        int64    `json:"bucket_start,omitempty"`
+	LastSeen           int64    `json:"last_seen"`
+	Samples            int64    `json:"samples"`
+	Completed          int64    `json:"completed"`
+	Limited            int64    `json:"limited"`
+	Canceled           int64    `json:"canceled"`
+	Rejected           int64    `json:"rejected"`
+	NoRoute            int64    `json:"no_route"`
+	GatewayLimit       int64    `json:"gateway_limit"`
+	Upstream429        int64    `json:"upstream_429"`
+	Upstream5xx        int64    `json:"upstream_5xx"`
+	StreamError        int64    `json:"stream_error"`
+	OtherError         int64    `json:"other_error"`
+	Eligible           int64    `json:"eligible"`
+	CompletionRate     *float64 `json:"completion_rate"`
+	MeanDurationMS     *float64 `json:"mean_duration_ms"`
+	FirstP95MS         *int64   `json:"first_p95_ms"`
+	FirstP95Over       bool     `json:"first_p95_over"`
+	FirstSamples       int64    `json:"first_samples"`
+	FirstOutputMeanMS  *float64 `json:"first_output_mean_ms"`
+	FirstOutputSamples int64    `json:"first_output_samples"`
+	GenerationTPS      *float64 `json:"generation_tps"`
+	SpeedSamples       int64    `json:"speed_samples"`
 }
 
 type ModelPerformanceOverview struct {
@@ -70,6 +72,11 @@ func modelPerformanceRow(r model.ModelPerformanceRollup) ModelPerformanceRow {
 	if c.GenerationN > 0 && c.GenerationMS > 0 {
 		tps := 1000 * float64(c.OutputTokens) / float64(c.GenerationMS)
 		row.GenerationTPS = &tps
+	}
+	if c.FirstOutputN > 0 {
+		mean := float64(c.FirstOutputMS) / float64(c.FirstOutputN)
+		row.FirstOutputMeanMS = &mean
+		row.FirstOutputSamples = c.FirstOutputN
 	}
 	bins := perfFirstCounts(&c)
 	for _, n := range bins {

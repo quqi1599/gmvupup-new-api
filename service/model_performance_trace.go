@@ -131,7 +131,14 @@ func classifyPerformance(info *relaycommon.RelayInfo, apiErr *types.NewAPIError,
 
 func performanceObservation(info *relaycommon.RelayInfo, apiErr *types.NewAPIError, disconnected bool, start, end time.Time) perfObservation {
 	result := perfObservation{outcome: classifyPerformance(info, apiErr, disconnected), durationMS: end.Sub(start).Milliseconds()}
-	if info == nil || !info.IsStream || !info.HasSendResponse() ||
+	if info == nil || !info.IsStream {
+		return result
+	}
+	if at := info.FirstEffectiveOutputTime; !at.IsZero() && !at.Before(start) && !at.After(end) {
+		result.hasFirstOutput = true
+		result.firstOutputMS = at.Sub(start).Milliseconds()
+	}
+	if !info.HasSendResponse() ||
 		info.FirstResponseTime.Before(start) || info.FirstResponseTime.After(end) {
 		return result
 	}
