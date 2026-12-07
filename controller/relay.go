@@ -566,16 +566,18 @@ func writeRelayError(c *gin.Context, ws *websocket.Conn, relayFormat types.Relay
 		(relayErr.StatusCode == http.StatusTooManyRequests || relayErr.StatusCode == http.StatusServiceUnavailable) {
 		// Clients such as TRAE surface error.message but may hide HTTP headers.
 		// Only expose the typed upstream wait; a cooldown is not a guaranteed reset.
-		raw := relayErr.GetRetryAfter()
-		if seconds, err := strconv.ParseUint(raw, 10, 63); err == nil {
-			value := strconv.FormatUint(seconds, 10)
+		if value, hint := relayRetryAfterHint(relayErr.GetRetryAfter()); value != "" {
 			c.Header("Retry-After", value)
-			cooldownHint = "retry after " + value + " seconds"
-		} else if at, err := http.ParseTime(raw); err == nil {
-			value := at.UTC().Format(http.TimeFormat)
-			c.Header("Retry-After", value)
-			cooldownHint = "retry after " + value
+			cooldownHint = hint
 		}
+	} else if isAuthUnavailableError(relayErr) {
+		value := authUnavailableRetryAfterSeconds
+		if relayErr.HasUpstreamResponse() {
+			if upstream, _ := relayRetryAfterHint(relayErr.GetRetryAfter()); upstream != "" {
+				value = upstream
+			}
+		}
+		c.Header("Retry-After", value)
 	} else if relayErr.HasGatewayRetryScope() && relayErr.GetRetryAfter() != "" {
 		c.Header("Retry-After", relayErr.GetRetryAfter())
 	} else if isCompactionRouteUnavailableError(relayErr) {
@@ -584,8 +586,6 @@ func writeRelayError(c *gin.Context, ws *websocket.Conn, relayFormat types.Relay
 			retryAfter = compactionRouteRetryAfterSeconds
 		}
 		c.Header("Retry-After", retryAfter)
-	} else if isAuthUnavailableError(relayErr) {
-		c.Header("Retry-After", authUnavailableRetryAfterSeconds)
 	}
 
 	if relayFormat == types.RelayFormatDecisions {
@@ -607,6 +607,18 @@ func writeRelayError(c *gin.Context, ws *websocket.Conn, relayFormat types.Relay
 		}
 		c.JSON(relayErr.StatusCode, gin.H{"error": public})
 	}
+}
+
+func relayRetryAfterHint(raw string) (string, string) {
+	if seconds, err := strconv.ParseUint(raw, 10, 63); err == nil {
+		value := strconv.FormatUint(seconds, 10)
+		return value, "retry after " + value + " seconds"
+	}
+	if at, err := http.ParseTime(raw); err == nil {
+		value := at.UTC().Format(http.TimeFormat)
+		return value, "retry after " + value
+	}
+	return "", ""
 }
 
 func isAuthUnavailableError(relayErr *types.NewAPIError) bool {

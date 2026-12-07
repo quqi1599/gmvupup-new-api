@@ -327,3 +327,20 @@ func newCPAContractRetryState() *service.RelayRetryState {
 		StartedAt: time.Now(), Round: 1, DistinctChannel: make(map[int]struct{}),
 	}
 }
+
+func TestCPARouteUnavailablePreservesRecoveryDelay(t *testing.T) {
+	for _, tc := range []struct{ value, want string }{
+		{"272", "272"}, {"", "30"}, {"unknown", "30"}, {"Sat, 21 Nov 2026 01:05:00 GMT", "Sat, 21 Nov 2026 01:05:00 GMT"},
+	} {
+		err := parseCPAContractError(t, 503, `{"error":{"message":"no eligible credentials","code":"auth_unavailable"}}`)
+		err.SetRetryAfter(tc.value)
+		err.SetGatewayPoolExhausted()
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+		writeRelayError(c, nil, types.RelayFormatOpenAI, err)
+		if got := rec.Header().Get("Retry-After"); rec.Code != 503 || got != tc.want {
+			t.Fatalf("status=%d Retry-After=%q, expected %q", rec.Code, got, tc.want)
+		}
+	}
+}
