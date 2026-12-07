@@ -10,8 +10,11 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/go-redis/redis/v8"
 	"github.com/google/uuid"
 )
+
+var errWebReferenceUnavailable = errors.New("web reference expired or belongs to another caller; search again")
 
 type Record struct {
 	URL     string          `json:"url,omitempty"`
@@ -48,8 +51,11 @@ func (s RedisStore) Get(ctx context.Context, id string) (Record, error) {
 		return Record{}, errors.New("web history storage is unavailable")
 	}
 	b, err := common.RDB.Get(ctx, s.key(id)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return Record{}, errWebReferenceUnavailable
+	}
 	if err != nil {
-		return Record{}, errors.New("web reference expired or belongs to another caller; search again")
+		return Record{}, errors.New("web history storage is unavailable")
 	}
 	var r Record
 	err = common.Unmarshal(b, &r)

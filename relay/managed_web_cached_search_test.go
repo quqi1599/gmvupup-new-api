@@ -181,20 +181,19 @@ func TestNativeCachedSearchRestoresCallerBoundManagedHistory(t *testing.T) {
 				encoded, encodeErr := common.Marshal(info.Request)
 				require.NoError(t, encodeErr)
 				require.NotContains(t, string(encoded), "ws_na_fixture")
-				require.Contains(t, string(encoded), "past source")
+				if token == 10 {
+					require.Contains(t, string(encoded), "past source")
+				} else {
+					require.Contains(t, gjson.GetBytes(encoded, "input.0.content.0.text").String(), "caller-provided historical metadata")
+					require.NotContains(t, string(encoded), "past source")
+				}
 				require.Equal(t, "false", gjson.GetBytes(encoded, "tools.0.external_web_access").Raw)
 				require.True(t, gjson.GetBytes(encoded, "stream").Bool())
 				require.Nil(t, info.ManagedWeb)
 				return nil
 			})
-			if token == 10 {
-				require.Nil(t, apiErr)
-				require.Equal(t, 1, calls)
-			} else {
-				require.NotNil(t, apiErr)
-				require.Equal(t, 409, apiErr.StatusCode)
-				require.Zero(t, calls)
-			}
+			require.Nil(t, apiErr)
+			require.Equal(t, 1, calls)
 			restoredStorage, err := common.GetBodyStorage(c)
 			require.NoError(t, err)
 			require.Same(t, storage, restoredStorage)

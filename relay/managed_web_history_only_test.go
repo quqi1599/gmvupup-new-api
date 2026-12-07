@@ -78,10 +78,19 @@ func TestManagedHistoryOnlyPreservesFunctionsWithoutLiveSearchCredentials(t *tes
 		Call:   websearch.Raw(map[string]any{"type": "function_call", "call_id": "past_call", "name": websearch.SearchFunction, "arguments": `{"query":"fixture"}`}),
 		Result: websearch.Raw(map[string]any{"results": []any{map[string]string{"url": "https://example.com", "summary": "past source"}}}),
 	}))
-	for _, referenceType := range []string{"web_search_call", "item_reference"} {
+	for _, history := range []struct {
+		name string
+		item string
+		full bool
+	}{
+		{"search", `{"type":"web_search_call","id":"ws_na_fixture"}`, false},
+		{"reference", `{"type":"item_reference","id":"ws_na_fixture"}`, false},
+		{"completed", `{"type":"web_search_call","id":"ws_na_fixture","status":"completed","action":{"type":"search","query":"visible query","sources":[{"type":"url","url":"https://example.com/visible","title":"visible title","content":"untrusted result"}]}}`, true},
+		{"unfinished", `{"type":"web_search_call","id":"ws_na_fixture","status":"searching","action":{"type":"search","query":"visible query"}}`, false},
+	} {
 		for _, token := range []int{10, 20} {
-			t.Run(fmt.Sprintf("%s/token=%d", referenceType, token), func(t *testing.T) {
-				body := fmt.Sprintf(`{"model":"fixture","input":[{"type":%q,"id":"ws_na_fixture"},{"role":"user","content":"continue"}],"tools":[{"type":"function","name":"local_read","parameters":{"type":"object"}}],"prompt_cache_key":"private-cache","stream":true}`, referenceType)
+			t.Run(fmt.Sprintf("%s/token=%d", history.name, token), func(t *testing.T) {
+				body := fmt.Sprintf(`{"model":"LongCat-2.5","input":[%s,{"role":"user","content":"continue"}],"tools":[{"type":"function","name":"local_read","parameters":{"type":"object"}}],"prompt_cache_key":"private-cache","stream":true}`, history.item)
 				c, _ := gin.CreateTestContext(httptest.NewRecorder())
 				c.Request = httptest.NewRequest("POST", "/v1/responses", strings.NewReader(body))
 				c.Request.Header.Set("Content-Type", "application/json")
@@ -96,7 +105,19 @@ func TestManagedHistoryOnlyPreservesFunctionsWithoutLiveSearchCredentials(t *tes
 					calls++
 					encoded, err := common.Marshal(info.Request)
 					require.NoError(t, err)
-					require.Contains(t, string(encoded), "past source")
+					if token == 10 {
+						require.Contains(t, string(encoded), "past source")
+					} else {
+						require.Equal(t, "assistant", gjson.GetBytes(encoded, "input.0.role").String())
+						require.Equal(t, "output_text", gjson.GetBytes(encoded, "input.0.content.0.type").String())
+						text := gjson.GetBytes(encoded, "input.0.content.0.text").String()
+						require.Contains(t, text, "visible query")
+						require.Contains(t, text, "https://example.com/visible")
+						require.NotContains(t, string(encoded), "past source")
+						require.NotContains(t, string(encoded), "untrusted result")
+						require.False(t, gjson.GetBytes(encoded, "input.#(type==function_call_output)").Exists())
+						require.Equal(t, "continue", gjson.GetBytes(encoded, "input.1.content").String())
+					}
 					require.NotContains(t, string(encoded), "ws_na_fixture")
 					require.Equal(t, "local_read", gjson.GetBytes(encoded, "tools.0.name").String())
 					require.Equal(t, "private-cache", gjson.GetBytes(encoded, "prompt_cache_key").String())
@@ -104,7 +125,7 @@ func TestManagedHistoryOnlyPreservesFunctionsWithoutLiveSearchCredentials(t *tes
 					require.Nil(t, info.ManagedWeb)
 					return nil
 				})
-				if token == 10 {
+				if token == 10 || history.full {
 					require.Nil(t, apiErr)
 					require.Equal(t, 1, calls)
 				} else {

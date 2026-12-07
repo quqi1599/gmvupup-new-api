@@ -490,6 +490,12 @@ func (p *Plan) Restore(ctx context.Context, store Store) error {
 			r := gjson.ParseBytes(part)
 			if id := managedHistoryReference(p.Protocol, r); id != "" {
 				record, err := store.Get(ctx, id)
+				if errors.Is(err, errWebReferenceUnavailable) {
+					if history := visibleSearchHistory(r); history != nil {
+						input = append(input, history)
+						continue
+					}
+				}
 				if err != nil {
 					return err
 				}
