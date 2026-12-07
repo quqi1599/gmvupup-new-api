@@ -143,9 +143,17 @@ const (
 	LogTypeRefund  = 6
 )
 
+const (
+	managedWebUpstreamPricingNote = "联网由 DeepSeek 执行，搜索与抓取按人民币官方价五倍计费，不叠加分组倍率"
+	managedWebCustomerPricingNote = "联网搜索与网页抓取按次计费"
+)
+
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
 		logs[i].ChannelName = ""
+		if logs[i].Type == LogTypeConsume {
+			logs[i].Content = strings.ReplaceAll(logs[i].Content, managedWebUpstreamPricingNote, managedWebCustomerPricingNote)
+		}
 		var otherMap map[string]interface{}
 		otherMap, _ = common.StrToMap(logs[i].Other)
 		if otherMap != nil {

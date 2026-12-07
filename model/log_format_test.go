@@ -36,3 +36,25 @@ func TestFormatUserLogsStripsQuotaSaturation(t *testing.T) {
 	// Non-admin billing fields remain visible.
 	require.Contains(t, parsed, "model_price")
 }
+
+func TestFormatUserLogsUsesCustomerManagedWebPricingNote(t *testing.T) {
+	other := `{"managed_web":{"provider":"deepseek","search_requests":2,"fetch_requests":1,"cny_per_1k_calls":25}}`
+	logs := []*Log{
+		{
+			Type:    LogTypeConsume,
+			Content: "模型输出达到上限, 联网由 DeepSeek 执行，搜索与抓取按人民币官方价五倍计费，不叠加分组倍率",
+			Quota:   187500,
+			Other:   other,
+		},
+		{Type: LogTypeError, Content: "status_code=502, DeepSeek search returned HTTP 402"},
+		{Type: LogTypeConsume, Content: "模型调用按量计费"},
+	}
+
+	formatUserLogs(logs, 0)
+
+	require.Equal(t, "模型输出达到上限, 联网搜索与网页抓取按次计费", logs[0].Content)
+	require.Equal(t, 187500, logs[0].Quota)
+	require.JSONEq(t, other, logs[0].Other)
+	require.Equal(t, "status_code=502, DeepSeek search returned HTTP 402", logs[1].Content)
+	require.Equal(t, "模型调用按量计费", logs[2].Content)
+}
