@@ -329,11 +329,8 @@ func dialResponsesSocket(lifetime context.Context, c *gin.Context, info *relayco
 	conn, resp, err := dialer.DialContext(ctx, u.String(), h)
 	if err != nil {
 		if resp != nil {
-			service.CloseResponseBodyGracefully(resp)
-			if resp.StatusCode >= 400 && resp.StatusCode <= 599 {
-				return nil, types.NewErrorWithStatusCode(fmt.Errorf("upstream Responses WebSocket handshake returned HTTP %d", resp.StatusCode), types.ErrorCodeDoRequestFailed, resp.StatusCode, types.ErrOptionWithUpstreamResponse())
-			}
-			return nil, types.NewErrorWithStatusCode(errors.New("upstream did not upgrade to Responses WebSocket"), types.ErrorCodeDoRequestFailed, http.StatusBadGateway)
+			defer service.CloseResponseBodyGracefully(resp)
+			return nil, responsesHandshakeResponseError(info, resp)
 		}
 		if ctx.Err() != nil {
 			return nil, ClassifyDoRequestError(c, ctx.Err())
@@ -342,6 +339,22 @@ func dialResponsesSocket(lifetime context.Context, c *gin.Context, info *relayco
 	}
 	conn.SetReadLimit(int64(maxSocketBody()))
 	return conn, nil
+}
+
+func responsesHandshakeResponseError(info *relaycommon.RelayInfo, resp *http.Response) *types.NewAPIError {
+	if resp.StatusCode == http.StatusUnauthorized && resp.Body != nil && info.ChannelOtherSettings.CPAAuditIdentityEnabled {
+		// Expose the known CPA stage without forwarding the raw handshake body.
+		// Signing, authorization and retry decisions remain unchanged.
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		if err == nil && gjson.ValidBytes(data) && gjson.GetBytes(data, "error.code").String() == "cpa_audit_identity_invalid" {
+			return types.NewErrorWithStatusCode(errors.New("CPA rejected the signed audit identity during the Responses WebSocket handshake"),
+				types.ErrorCode("cpa_audit_identity_invalid"), resp.StatusCode, types.ErrOptionWithUpstreamResponse())
+		}
+	}
+	if resp.StatusCode >= 400 && resp.StatusCode <= 599 {
+		return types.NewErrorWithStatusCode(fmt.Errorf("upstream Responses WebSocket handshake returned HTTP %d", resp.StatusCode), types.ErrorCodeDoRequestFailed, resp.StatusCode, types.ErrOptionWithUpstreamResponse())
+	}
+	return types.NewErrorWithStatusCode(errors.New("upstream did not upgrade to Responses WebSocket"), types.ErrorCodeDoRequestFailed, http.StatusBadGateway)
 }
 
 type socketEvents struct {
