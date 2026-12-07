@@ -20,12 +20,28 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useEffect, useState, useMemo, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Typography } from '@douyinfe/semi-ui';
+import DOMPurify from 'dompurify';
 import { getFooterHTML, getLogo, getSystemName } from '../../helpers/utils';
 import { StatusContext } from '../../context/Status';
 
 const FooterBar = () => {
   const { t } = useTranslation();
   const [footer, setFooter] = useState(getFooterHTML());
+  const sanitizedFooter = useMemo(() => {
+    const fragment = DOMPurify.sanitize(footer || '', {
+      USE_PROFILES: { html: true },
+      ADD_ATTR: ['target'],
+      RETURN_DOM_FRAGMENT: true,
+    });
+    for (const link of fragment.querySelectorAll('a[target]')) {
+      if (link.getAttribute('target')?.toLowerCase() === '_blank') {
+        link.relList.add('noopener', 'noreferrer');
+      }
+    }
+    const container = document.createElement('div');
+    container.append(fragment);
+    return container.innerHTML;
+  }, [footer]);
   const systemName = getSystemName();
   const logo = getLogo();
   const [statusState] = useContext(StatusContext);
@@ -225,7 +241,7 @@ const FooterBar = () => {
           <div className='flex flex-col md:flex-row items-center justify-between w-full max-w-[1110px] gap-4'>
             <div
               className='custom-footer na-cb6feafeb3990c78 text-sm !text-semi-color-text-1'
-              dangerouslySetInnerHTML={{ __html: footer }}
+              dangerouslySetInnerHTML={{ __html: sanitizedFooter }}
             ></div>
             <div className='text-sm flex-shrink-0'>
               <span className='!text-semi-color-text-1'>

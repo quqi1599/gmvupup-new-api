@@ -69,7 +69,10 @@ func geminiFinish(reason *string, tools bool) string {
 
 // A native Gemini function call is one complete part, not an OpenAI argument
 // delta. Assign each part a distinct index; remember calls across STOP frames.
-type geminiChunker struct{ nextTool map[int]int }
+type geminiChunker struct {
+	nextTool map[int]int
+	finished map[int]bool
+}
 
 func (s *geminiChunker) chunk(frame *dto.GeminiChatResponse) *dto.ChatCompletionsStreamResponse {
 	if s.nextTool == nil {
@@ -96,6 +99,40 @@ func (s *geminiChunker) chunk(frame *dto.GeminiChatResponse) *dto.ChatCompletion
 			choice.FinishReason = common.GetPointer(reason)
 		}
 		out.Choices = append(out.Choices, choice)
+	}
+	return out
+}
+
+// Keep final tool arguments and text ahead of finish_reason. Some Chat
+// consumers stop reading a candidate as soon as it reports a finish reason.
+func (s *geminiChunker) chatChunks(frame *dto.GeminiChatResponse) []*dto.ChatCompletionsStreamResponse {
+	converted := s.chunk(frame)
+	payload := &dto.ChatCompletionsStreamResponse{Object: converted.Object}
+	terminal := &dto.ChatCompletionsStreamResponse{Object: converted.Object}
+	if s.finished == nil {
+		s.finished = map[int]bool{}
+	}
+	for _, choice := range converted.Choices {
+		if s.finished[choice.Index] {
+			continue
+		}
+		if choice.FinishReason != nil {
+			terminal.Choices = append(terminal.Choices, dto.ChatCompletionsStreamResponseChoice{
+				Index: choice.Index, FinishReason: choice.FinishReason,
+			})
+			s.finished[choice.Index] = true
+			choice.FinishReason = nil
+		}
+		if choice.Delta.Content != nil || choice.Delta.ReasoningContent != nil || len(choice.Delta.ToolCalls) > 0 {
+			payload.Choices = append(payload.Choices, choice)
+		}
+	}
+	out := make([]*dto.ChatCompletionsStreamResponse, 0, 2)
+	if len(payload.Choices) > 0 {
+		out = append(out, payload)
+	}
+	if len(terminal.Choices) > 0 {
+		out = append(out, terminal)
 	}
 	return out
 }

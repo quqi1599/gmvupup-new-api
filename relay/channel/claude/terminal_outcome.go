@@ -58,6 +58,7 @@ func observeClaudeTerminal(info *relaycommon.RelayInfo, ci *ClaudeResponseInfo, 
 	}
 	if root.Get("cpa_usage.output_reported").Type == gjson.False {
 		ci.outputReported, ci.outputEstimated = false, false
+		ci.outputTotalReported = false
 		ci.Usage.CompletionTokens = 0
 	}
 	if input := root.Get(prefix + "input_tokens"); input.Type == gjson.Number && root.Get("cpa_usage.input_reported").Type != gjson.False {
@@ -67,6 +68,7 @@ func observeClaudeTerminal(info *relaycommon.RelayInfo, ci *ClaudeResponseInfo, 
 	if output := root.Get(prefix + "output_tokens"); output.Type == gjson.Number && root.Get("cpa_usage.output_reported").Type != gjson.False {
 		ci.Usage.CompletionTokens, ci.outputReported = int(output.Int()), true
 		ci.outputEstimated = false
+		ci.outputTotalReported = response.Type == "message_delta"
 	}
 	ci.Usage.TotalTokens = ci.Usage.PromptTokens + ci.Usage.CompletionTokens
 	recordClaudeUsageSources(info, ci)

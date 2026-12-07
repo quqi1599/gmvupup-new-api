@@ -1278,7 +1278,12 @@ func GeminiChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *
 			return false
 		}
 		if info.RelayFormat != types.RelayFormatClaude {
-			return emit(chunks.chunk(frame))
+			for _, chunk := range chunks.chatChunks(frame) {
+				if !emit(chunk) {
+					return false
+				}
+			}
+			return true
 		}
 		// Anthropic deltas have a single block type. Preserve provider order
 		// and defer message_stop until we have the final provider usage.

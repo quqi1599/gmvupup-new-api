@@ -80,16 +80,7 @@ func RequestOpenAI2ClaudeMessage(c *gin.Context, textRequest dto.GeneralOpenAIRe
 		if !hasParameters && tool.Type != "function" {
 			continue
 		}
-		inputSchema := make(map[string]interface{}, len(params)+2)
-		for key, value := range params {
-			inputSchema[key] = value
-		}
-		if inputSchema["type"] == nil {
-			inputSchema["type"] = "object"
-		}
-		if inputSchema["properties"] == nil {
-			inputSchema["properties"] = map[string]interface{}{}
-		}
+		inputSchema := claudeFunctionInputSchema(params)
 		claudeTools = append(claudeTools, &dto.Tool{
 			CacheControl: tool.CacheControl,
 			Name:         tool.Function.Name,
@@ -744,6 +735,11 @@ type ClaudeResponseInfo struct {
 	Done                            bool
 	inputReported, outputReported   bool
 	inputEstimated, outputEstimated bool
+	// A startup output count is not an accounting snapshot of later deltas.
+	outputTotalReported bool
+	deliveredOutput     strings.Builder
+	explicitStreamError *types.NewAPIError
+	pendingChatFinish   *dto.ChatCompletionsStreamResponse
 }
 
 func cacheCreationTokensForOpenAIUsage(usage *dto.Usage) int {
@@ -967,6 +963,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 	}
 	if claudeError := claudeResponse.GetClaudeError(); claudeError != nil && (claudeError.Type != "" || claudeError.Code != nil) {
 		apiErr := claudeStreamError(*claudeError)
+		claudeInfo.observeExplicitStreamError(info, apiErr)
 		if helper.StreamStarted(c) {
 			if writeErr := helper.SendInBandStreamError(c, info.RelayFormat, apiErr); writeErr != nil {
 				logger.LogError(c, "send in-band stream error failed: "+writeErr.Error())
@@ -1014,6 +1011,7 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 			}
 			return claudeResponse.Type, types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
 		}
+		claudeInfo.recordDeliveredContent(&claudeResponse, true)
 	} else if info.RelayFormat == types.RelayFormatOpenAI {
 		response := StreamResponseClaude2OpenAI(&claudeResponse)
 
@@ -1022,17 +1020,30 @@ func HandleStreamResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		}
 		observeClaudeTerminal(info, claudeInfo, &claudeResponse, data)
 
-		helper.ExtendWriteDeadline(c)
-		err = helper.ObjectData(c, response)
-		if err != nil {
-			logger.LogError(c, "send_stream_response_failed: "+err.Error())
-			if deliveryErr := helper.DownstreamStreamError(c, info, err); deliveryErr != nil {
-				return claudeResponse.Type, deliveryErr
-			}
-			return claudeResponse.Type, types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+		if streamResult != nil && claudeResponse.Type == "message_delta" && len(response.Choices) > 0 && response.Choices[0].FinishReason != nil {
+			// A provider can report usage and a stop reason, then still send
+			// an error. Chat clients must not see a successful finish first.
+			claudeInfo.pendingChatFinish = response
+			return claudeResponse.Type, nil
 		}
+		if apiErr := forwardClaudeChatChunk(c, info, response); apiErr != nil {
+			return claudeResponse.Type, apiErr
+		}
+		claudeInfo.recordDeliveredContent(&claudeResponse, false)
 	}
 	return claudeResponse.Type, nil
+}
+
+func forwardClaudeChatChunk(c *gin.Context, info *relaycommon.RelayInfo, response *dto.ChatCompletionsStreamResponse) *types.NewAPIError {
+	helper.ExtendWriteDeadline(c)
+	if err := helper.ObjectData(c, response); err != nil {
+		logger.LogError(c, "send_stream_response_failed: "+err.Error())
+		if deliveryErr := helper.DownstreamStreamError(c, info, err); deliveryErr != nil {
+			return deliveryErr
+		}
+		return types.NewError(err, types.ErrorCodeBadResponse, types.ErrOptionWithSkipRetry())
+	}
+	return nil
 }
 
 // FinalizeClaudeUsage estimates only missing usage fields. It deliberately does
@@ -1113,12 +1124,22 @@ func ClaudeStreamHandler(c *gin.Context, resp *http.Response, info *relaycommon.
 			return
 		}
 		if eventType == "message_stop" {
+			if finish := claudeInfo.pendingChatFinish; finish != nil {
+				err = forwardClaudeChatChunk(c, info, finish)
+				if err != nil {
+					sr.Stop(err)
+					return
+				}
+			}
 			sr.Done()
 		}
 	})
 	info.FinalizeGenerationOutcome()
 	recordClaudeUsageSources(info, claudeInfo)
 	if err != nil {
+		if claudeInfo.preserveExplicitFailureUsage(c, info, err) {
+			return claudeInfo.Usage, err
+		}
 		if relaycommon.IsServerToolUsageResponseError(err) && helper.StreamStarted(c) {
 			// Keep only earlier reported fields; malformed accounting must not
 			// erase accepted usage or cause estimation of a failed generation.
@@ -1201,6 +1222,7 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 		}
 		if claudeError := claudeResponse.GetClaudeError(); claudeError != nil && (claudeError.Type != "" || claudeError.Code != nil) {
 			streamErr = claudeStreamError(*claudeError)
+			claudeInfo.observeExplicitStreamError(info, streamErr)
 			if helper.StreamStarted(c) {
 				_ = helper.SendInBandStreamError(c, info.RelayFormat, streamErr)
 			}
@@ -1242,6 +1264,12 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 				sr.Stop(streamErr)
 				return
 			}
+			// Only count payload actually materialized in the translated stream.
+			if claudeResponse.Delta == nil || claudeResponse.Delta.Type != "signature_delta" {
+				for _, event := range events {
+					claudeInfo.recordDeliveredResponsesEvent(event.Payload)
+				}
+			}
 		}
 
 		if claudeResponse.Type == "message_stop" {
@@ -1259,6 +1287,9 @@ func ClaudeResponsesStreamHandler(c *gin.Context, resp *http.Response, info *rel
 	info.FinalizeGenerationOutcome()
 	recordClaudeUsageSources(info, claudeInfo)
 	if streamErr != nil {
+		if claudeInfo.preserveExplicitFailureUsage(c, info, streamErr) {
+			return claudeInfo.Usage, streamErr
+		}
 		if relaycommon.IsServerToolUsageResponseError(streamErr) && helper.StreamStarted(c) {
 			claudeInfo.Usage.TotalTokens = claudeInfo.Usage.PromptTokens + claudeInfo.Usage.CompletionTokens
 			info.PartialStreamError = streamErr
