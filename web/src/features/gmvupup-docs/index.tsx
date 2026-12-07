@@ -46,7 +46,7 @@ import '@/styles/gmvupup-docs.css'
 import { DocArticle } from './components/doc-article'
 import { DocNavigation } from './components/doc-navigation'
 import { DOC_IDS, DOC_PAGES, type DocTopic } from './content'
-import { GUIDE_SECTIONS } from './guide-content'
+import { GUIDE_MARKDOWN_PATH, GUIDE_SECTIONS } from './guide-content'
 
 function getDocSections(topic: DocTopic) {
   if (topic === 'integration-guide') {
@@ -222,7 +222,7 @@ export function GmvupupDocs(props: { topic: DocTopic }) {
               <FileJson size={15} aria-hidden='true' />
               {t('Download OpenAPI')}
             </a>
-            <a href='/gmvupup/docs/guide.md' download>
+            <a href={GUIDE_MARKDOWN_PATH} download>
               <ArrowDownToLine size={15} aria-hidden='true' />
               {t('Download guide')}
             </a>
@@ -237,7 +237,7 @@ export function GmvupupDocs(props: { topic: DocTopic }) {
         <a href='/gmvupup/docs/openapi.json' download>
           {t('Download OpenAPI')}
         </a>
-        <a href='/gmvupup/docs/guide.md' download>
+        <a href={GUIDE_MARKDOWN_PATH} download>
           {t('Download guide')}
         </a>
       </div>

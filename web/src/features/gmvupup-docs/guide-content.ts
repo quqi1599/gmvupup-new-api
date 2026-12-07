@@ -20,6 +20,9 @@ import { marked } from 'marked'
 
 import guideMarkdown from '../../../public/gmvupup/docs/guide.md?raw'
 
+export const GUIDE_MARKDOWN_PATH = '/gmvupup/docs/guide.md'
+export const GUIDE_MARKDOWN = guideMarkdown
+
 type GuideSection = {
   id: string
   title?: string
@@ -49,4 +52,4 @@ function readGuideSections(markdown: string): GuideSection[] {
   return sections
 }
 
-export const GUIDE_SECTIONS = readGuideSections(guideMarkdown)
+export const GUIDE_SECTIONS = readGuideSections(GUIDE_MARKDOWN)

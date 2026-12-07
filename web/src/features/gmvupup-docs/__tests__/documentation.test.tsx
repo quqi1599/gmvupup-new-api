@@ -44,6 +44,7 @@ import {
 
 import { CodeExamples } from '../components/code-examples'
 import { API_BASE_URL, DOC_PAGES, isDocTopic } from '../content'
+import { GUIDE_MARKDOWN } from '../guide-content'
 import { GmvupupDocs } from '../index'
 
 async function renderDocs(
@@ -103,6 +104,22 @@ beforeEach(async () => {
 })
 
 describe('GMVUPUP documentation', () => {
+  it('offers a plain-text Markdown link and copies the complete source for an agent', async () => {
+    const user = userEvent.setup()
+    await renderDocs('integration-guide')
+    const agent = within(
+      screen.getByRole('complementary', {
+        name: 'Use this guide with an agent',
+      })
+    )
+
+    expect(
+      agent.getByRole('link', { name: 'Markdown source' })
+    ).toHaveAttribute('href', '/gmvupup/docs/guide.md')
+    await user.click(agent.getByRole('button', { name: 'Copy Markdown' }))
+    expect(await navigator.clipboard.readText()).toBe(GUIDE_MARKDOWN)
+  })
+
   it('opens the full guide from quick start and links to its video section', async () => {
     const user = userEvent.setup()
     await renderDocs()
