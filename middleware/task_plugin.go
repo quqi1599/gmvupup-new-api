@@ -539,6 +539,7 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 			filter.TaskPluginChannelTypes = append(filter.TaskPluginChannelTypes, candidate.Plugin.Meta.ChannelTypes...)
 		}
 		constraints := service.GetChannelConstraints(c)
+		appendCCGSeedanceSD61Filter(c, request.Model)
 		filterIndex := len(constraints.Filters)
 		constraints.AddFilter(filter)
 		constraints.AddFilter(dto.ChannelFilter{Kind: dto.FilterRequestPath, RequestPath: c.Request.URL.Path})

@@ -15,6 +15,15 @@ const VIDEO_MODELS = {
   "doubao-seedance-2-0-mini-260615": { resolutions: ["480p", "720p"], maxDuration: 15, videoInput: true },
   "doubao-seedance-2-5-260628": { resolutions: ["480p", "720p", "1080p"], maxDuration: 30, videoInput: true },
 };
+// Public product IDs and vendor-specific IDs describe the same capabilities.
+// Channels choose the wire model through model_mapping; callers keep one ID.
+const VIDEO_MODEL_ALIASES = {
+  "doubao-seedance-2.0": "doubao-seedance-2-0-260128",
+  "doubao-seedance-2.5": "doubao-seedance-2-5-260628",
+  "doubao-seedance-2-0": "doubao-seedance-2-0-260128",
+  "doubao-seedance-2-5": "doubao-seedance-2-5-260628",
+};
+for (const alias of Object.keys(VIDEO_MODEL_ALIASES)) VIDEO_MODELS[alias] = VIDEO_MODELS[VIDEO_MODEL_ALIASES[alias]];
 // Every Ark resolution tier; an endpoint ID reached through channel mapping
 // without a declared profile keeps them all and the longest Seedance duration.
 const SEEDANCE_RESOLUTIONS = ["480p", "720p", "1080p", "4k"];
@@ -303,7 +312,7 @@ export const meta = {
     en: "Volcengine Doubao Seedance video generation and Seedream image generation",
     zh: "火山引擎豆包 Seedance 视频生成与 Seedream 图片生成",
   },
-  version: "1.4.1-gmvupup.1",
+  version: "1.4.3-gmvupup.1",
   author: { name: "QuantumNous" },
   channelTypes: [54, 45], // VolcEngine-type channels serve Ark video models with the same wire format
   models: Object.keys(VIDEO_MODELS).concat(Object.keys(IMAGE_MODELS)),
@@ -442,6 +451,7 @@ function estimateTokens(seconds, resolution) {
 }
 
 function videoInputRatio(model, resolution, content) {
+  model = VIDEO_MODEL_ALIASES[model] || model;
   const video = hasVideo(content);
   const res = trimmed(resolution).toLowerCase();
   if (model === "doubao-seedance-2-5-260628") {
@@ -772,6 +782,16 @@ export const native = {
     const statusMap = { NOT_START: "queued", SUBMITTED: "queued", QUEUED: "queued", IN_PROGRESS: "running", SUCCESS: "succeeded", FAILURE: "failed" };
     const data = task.data && typeof task.data === "object" && !Array.isArray(task.data) ? task.data : {};
     const output = Object.assign({}, data, { id: task.task_id });
+    if (output.status === "completed" || output.status === "in_progress") {
+      output.status = output.status === "completed" ? "succeeded" : "running";
+      if (typeof data.quality === "string") output.resolution = data.quality;
+      if (typeof data.aspectRatio === "string") output.ratio = data.aspectRatio;
+      delete output.url;
+      delete output.lastFrameUrl;
+      const artifacts = ctx.artifacts || {};
+      if (artifacts.video) output.content = { video_url: artifacts.video.url };
+      if (artifacts.last_frame && output.content) output.content.last_frame_url = artifacts.last_frame.url;
+    }
     if (typeof output.status !== "string" || !output.status) output.status = statusMap[task.status] || "queued";
     // A saved upstream response may predate a host timeout or other terminal
     // failure. Keep genuine upstream failure details, but honor host failures.
@@ -814,14 +834,82 @@ export const native = {
         // Non-JSON failures retain the host's status mapping below.
       }
     }
-    const detail = error.code === "invalid_request"
-      ? message.replace(/^plugin \S+ hook \S+ failed: (?:Error: )?/, "").replace(/ at (?:\S+ )?\(?\S+:\d+:\d+\)?\s*$/, "")
-      : error.message;
+    const detail =
+      error.code === "invalid_request"
+        ? message.replace(/^plugin \S+ hook \S+ failed: (?:Error: )?/, "").replace(/ at (?:\S+ )?\(?\S+:\d+:\d+\)?\s*$/, "")
+        : error.message;
     return { error: { code: ERROR_CODES[error.httpStatus] || "InternalServiceError", message: detail } };
   },
 };
 
+// CCG uses /v1 on the channel base to select its sd61 wire format. Other
+// New API channels continue exposing Ark's prefixed native protocol.
+const SD61_BASE = "https://api.ccg-cli.site/v1";
+
+function usesSD61(ctx) {
+  return ctx.baseUrl === SD61_BASE && (ctx.upstreamModel || ctx.model) === "doubao-seedance-2.5";
+}
+
+function sd61TaskID(id) {
+  if (typeof id !== "string" || !/^task_[A-Za-z0-9]{8,128}$/.test(id)) throw new Error("Invalid CCG video task ID");
+  return id;
+}
+
+function toSD61Body(ctx, body) {
+  const req = ctx.requestBody || {};
+  const wire = {
+    model: ctx.upstreamModel || ctx.model,
+    duration: Number(body.duration),
+    quality: trimmed(body.resolution || req.resolution).toLowerCase() || videoResolution(ctx),
+    aspectRatio: body.ratio || req.ratio || req.aspectRatio,
+  };
+  if (!Number.isInteger(wire.duration) || wire.duration < 4 || wire.duration > 15 ||
+      !["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"].includes(wire.aspectRatio) ||
+      !["480p", "720p", "1080p"].includes(wire.quality) ||
+      ["edit", "extend"].includes(body.omni_reference_task_type))
+    throw new Error("This request needs an Ark Seedance channel");
+  const prompts = [];
+  for (const item of body.content || []) {
+    if (!item || typeof item !== "object") throw new Error("Invalid Seedance content");
+    if (item.type === "text") {
+      if (trimmed(item.text)) prompts.push(item.text);
+      continue;
+    }
+    const url = (item[item.type] || {}).url;
+    if (typeof url !== "string" || !/^https?:\/\/[^\s\\]+$/.test(url))
+      throw new Error("CCG sd61 needs public HTTP(S) reference URLs");
+    if (item.type === "image_url" && ["first_frame", "last_frame"].includes(item.role)) {
+      const field = item.role === "first_frame" ? "firstImageUrl" : "lastImageUrl";
+      if (wire[field]) throw new Error("Duplicate Seedance frame");
+      wire[field] = url;
+      continue;
+    }
+    if (!["image_url", "video_url", "audio_url"].includes(item.type)) throw new Error("Unsupported CCG sd61 content type");
+    const array = {
+      image_url: "refImageUrls",
+      video_url: "refVideoUrls",
+      audio_url: "refAudioUrls",
+    }[item.type];
+    if (!wire[array]) wire[array] = [];
+    wire[array].push(url);
+  }
+  wire.userPrompt = prompts.join("\n");
+  if (!wire.userPrompt || wire.userPrompt.length > 32000) throw new Error("CCG sd61 needs a text prompt");
+  for (const [ark, sd61] of [["generate_audio", "generateAudio"], ["return_last_frame", "returnLastFrame"], ["seed", "seed"]]) {
+    if (body[ark] !== undefined) wire[sd61] = body[ark];
+  }
+  return wire;
+}
+
 export function buildSubmitRequest(ctx) {
+  const descriptor = buildArkSubmitRequest(ctx);
+  if (!usesSD61(ctx)) return descriptor;
+  descriptor.url = SD61_BASE + "/videos";
+  descriptor.body = toSD61Body(ctx, descriptor.body);
+  return descriptor;
+}
+
+function buildArkSubmitRequest(ctx) {
   if (imageTask(ctx)) {
     const converted = convertImage(ctx);
     const streaming = converted.body.stream === true;
@@ -927,6 +1015,10 @@ export function parseSubmitResponse(ctx, resp) {
     return { taskId: taskId, taskData: body, immediate: { status: "SUCCESS", progress: "100%", url: url ? trimmed(url.url) : "" } };
   }
   if (!resp.body || !resp.body.id) throw new Error("task_id is empty");
+  if (usesSD61(ctx)) {
+    const taskId = sd61TaskID(resp.body.id);
+    return { taskId, taskData: { id: taskId, status: "queued" }, state: { sd61: true } };
+  }
   return { taskId: resp.body.id, taskData: resp.body };
 }
 
@@ -941,6 +1033,14 @@ export function extractUsage(ctx) {
   }
   const req = ctx.requestBody || {};
   const metadata = req.vendorBody || req.metadata || {};
+  if (usesSD61(ctx) && ctx.usagePurpose !== "billing_ratios") {
+    const wire = buildSubmitRequest(ctx).body;
+    return {
+      tokens: estimateTokens(wire.duration, wire.quality),
+      resolution: wire.quality,
+      video_input: (wire.refVideoUrls || []).length ? "video" : "none",
+    };
+  }
   if (ctx.usagePurpose === "billing_ratios") {
     const ratio = videoInputRatio(ctx.upstreamModel || ctx.model, metadata.resolution, metadata.content);
     return ratio === 1 ? null : { video_input_ratio: ratio };
@@ -977,6 +1077,13 @@ export function extractUsageOnSubmit(ctx, body) {
 }
 
 export function buildQueryRequest(ctx) {
+  if (ctx.state && ctx.state.sd61) {
+    return {
+      url: SD61_BASE + "/videos/" + sd61TaskID(ctx.taskId),
+      method: "GET",
+      headers: { Accept: "application/json", Authorization: "Bearer " + ctx.apiKey },
+    };
+  }
   return {
     url: apiRoot(ctx) + "/api/v3/contents/generations/tasks/" + ctx.taskId,
     method: "GET",
@@ -985,6 +1092,16 @@ export function buildQueryRequest(ctx) {
 }
 
 export function parseTaskResult(ctx, body) {
+  if (ctx.state && ctx.state.sd61) {
+    if (!body || body.id !== ctx.taskId) return { status: "UNKNOWN", reason: "CCG task ID mismatch" };
+    if (body.status === "in_progress") {
+      const pct = Number.isFinite(body.progress) ? Math.max(0, Math.min(99, body.progress)) : 50;
+      return { status: "IN_PROGRESS", progress: pct + "%" };
+    }
+    if (body.status === "completed") {
+      return trimmed(body.url) ? { status: "SUCCESS", progress: "100%" } : { status: "UNKNOWN", reason: "CCG video is not ready" };
+    }
+  }
   if (body.status === "queued") return { status: "QUEUED", progress: "10%" };
   if (body.status === "running") return { status: "IN_PROGRESS", progress: "50%" };
   if (body.status === "succeeded") {
@@ -1022,6 +1139,11 @@ export function listArtifacts(task) {
   }
   const content = data.content || {};
   const artifacts = [];
+  if (data.status === "completed" && trimmed(data.url)) {
+    artifacts.push({ key: "video", type: "video", mimeType: "video/mp4" });
+    if (trimmed(data.lastFrameUrl)) artifacts.push({ key: "last_frame", type: "image" });
+    return artifacts;
+  }
   if (trimmed(content.video_url)) artifacts.push({ key: "video", type: "video" });
   if (trimmed(content.last_frame_url)) artifacts.push({ key: "last_frame", type: "image", mimeType: "image/png" });
   return artifacts;
@@ -1029,6 +1151,19 @@ export function listArtifacts(task) {
 
 export function buildContentRequest(ctx) {
   const data = artifactData(ctx);
+  if (data.status === "completed" && trimmed(data.url)) {
+    const id = sd61TaskID(ctx.upstreamTaskId || ctx.taskId);
+    let path;
+    if (ctx.artifactKey === "video") path = "/v1/videos/" + id + "/content";
+    else if (ctx.artifactKey === "last_frame" && trimmed(data.lastFrameUrl))
+      path = "/v1/tasks/" + id + "/artifacts/last_frame/content";
+    else throw new Error("artifact_not_found");
+    return {
+      url: "https://api.ccg-cli.site" + path,
+      method: ctx.clientRequest.method,
+      headers: { Authorization: "Bearer " + ctx.apiKey },
+    };
+  }
   let url = "";
   if (String(ctx.artifactKey || "").startsWith("image-")) {
     const entries = imageURLEntries(data);
@@ -1047,6 +1182,12 @@ export function buildContentRequest(ctx) {
 
 export function extractUsageOnComplete(task, taskResult, body) {
   if (imageTask(task)) return imageUsage(body || {}, imageProfile(task));
+  if (body && body.status === "completed" && trimmed(body.url)) {
+    const quality = trimmed(body.quality).toLowerCase();
+    if (["480p", "720p", "1080p"].includes(quality) && Number.isInteger(body.duration) && body.duration >= 4 && body.duration <= 15)
+      return { tokens: estimateTokens(body.duration, quality), resolution: quality };
+    return {};
+  }
   if (!body || body.status !== "succeeded") return {};
   const facts = {};
   const usage = body.usage || {};
@@ -1241,12 +1382,95 @@ const legacyRenderers = {
   },
 };
 
+// Compatibility with the JSON fields previously published for /v1/videos.
+// Normalize once to Ark's native body so submit-time facts read what is sent.
+function legacySeedanceVideoBody(req, model) {
+  const fields = [
+    "model",
+    "userPrompt",
+    "aspectRatio",
+    "duration",
+    "quality",
+    "refImageUrls",
+    "refAudioUrls",
+    "refVideoUrls",
+    "firstImageUrl",
+    "lastImageUrl",
+    "returnLastFrame",
+    "generateAudio",
+    "seed",
+    "bitrateMode",
+    "omni_reference_task_type",
+  ];
+  for (const key of Object.keys(req)) if (!fields.includes(key)) throw new Error("Unsupported request field: " + key);
+  if (typeof req.userPrompt !== "string" || !req.userPrompt.trim() || req.userPrompt.length > 32000)
+    throw new Error("userPrompt must be a non-empty string of at most 32000 characters");
+  const profile = videoProfile({ model: model });
+  if (!Number.isInteger(req.duration) || (req.duration !== -1 && (req.duration < 4 || req.duration > profile.maxDuration)))
+    throw new Error("duration must be -1 or an integer from 4 to " + profile.maxDuration);
+  if (!profile.resolutions.includes(req.quality)) throw new Error("quality must be one of " + profile.resolutions.join(", "));
+  if (!["21:9", "16:9", "4:3", "1:1", "3:4", "9:16", "adaptive"].includes(req.aspectRatio)) throw new Error("Unsupported aspectRatio");
+  const content = [{ type: "text", text: req.userPrompt }];
+  const urlValue = function (value, field) {
+    if (typeof value !== "string" || value.length > 8192 || /[\s\\]/.test(value) || !/^(https?:\/\/[^\s\\#]+|asset:\/\/[A-Za-z0-9_-]{1,256})$/.test(value))
+      throw new Error(field + " must be an HTTP(S) URL or asset:// ID");
+    return value;
+  };
+  const add = function (type, value, role, field) {
+    const item = { type: type, role: role };
+    item[type] = { url: urlValue(value, field) };
+    content.push(item);
+  };
+  if (req.firstImageUrl !== undefined) add("image_url", req.firstImageUrl, "first_frame", "firstImageUrl");
+  for (const entry of [
+    ["refImageUrls", "image_url", "reference_image", 9],
+    ["refVideoUrls", "video_url", "reference_video", 3],
+    ["refAudioUrls", "audio_url", "reference_audio", 3],
+  ]) {
+    const values = req[entry[0]];
+    if (values === undefined) continue;
+    if (!Array.isArray(values) || values.length > entry[3]) throw new Error(entry[0] + " must be an array with at most " + entry[3] + " items");
+    for (const value of values) add(entry[1], value, entry[2], entry[0]);
+  }
+  if (req.lastImageUrl !== undefined) add("image_url", req.lastImageUrl, "last_frame", "lastImageUrl");
+  if (content.filter((item) => item.type === "image_url").length > 9) throw new Error("At most 9 images are allowed, including first and last frames");
+  const body = { model: model, content: content, duration: req.duration, resolution: req.quality, ratio: req.aspectRatio };
+  for (const entry of [
+    ["generateAudio", "generate_audio"],
+    ["returnLastFrame", "return_last_frame"],
+  ]) {
+    if (req[entry[0]] === undefined) continue;
+    if (typeof req[entry[0]] !== "boolean") throw new Error(entry[0] + " must be a boolean");
+    body[entry[1]] = req[entry[0]];
+  }
+  if (req.seed !== undefined) {
+    if (!Number.isInteger(req.seed) || req.seed < -1 || req.seed > 4294967295) throw new Error("seed must be an integer from -1 to 4294967295");
+    body.seed = req.seed;
+  }
+  if (req.omni_reference_task_type !== undefined) {
+    if (!["auto", "reference", "edit", "extend"].includes(req.omni_reference_task_type)) throw new Error("Unsupported omni_reference_task_type");
+    if (req.omni_reference_task_type === "edit" && (!hasVideo(content) || req.duration !== -1 || req.aspectRatio !== "adaptive"))
+      throw new Error("Video editing requires a reference video, duration -1 and aspectRatio adaptive");
+    body.omni_reference_task_type = req.omni_reference_task_type;
+  }
+  if (req.bitrateMode !== undefined && req.bitrateMode !== "standard")
+    throw new Error("Only the default bitrateMode standard is supported by the native Seedance API");
+  return body;
+}
+
 protocols.openai_video = {
   decodeRequest: function (ctx) {
     if (!ctx.body || (ctx.body.kind !== "json" && ctx.body.kind !== "multipart")) throw new Error("JSON or multipart body required");
     if (ctx.body.kind === "json") {
       if (!ctx.body.value || Array.isArray(ctx.body.value)) throw new Error("JSON object required");
       const req = ctx.body.value;
+      if (Object.prototype.hasOwnProperty.call(req, "userPrompt")) {
+        const body = legacySeedanceVideoBody(req, ctx.model);
+        return native.createTask({ body: { kind: "json", value: body } });
+      }
+      if (Array.isArray(req.content)) {
+        return native.createTask({ body: { kind: "json", value: Object.assign({}, req, { model: ctx.model }) } });
+      }
       const seconds = req.seconds === undefined ? req.duration : req.seconds;
       if (seconds !== undefined && Number(seconds) !== -1 && (!Number.isFinite(Number(seconds)) || Number(seconds) <= 0 || Number(seconds) > 3600))
         throw new Error("seconds must be -1 or between 1 and 3600");
