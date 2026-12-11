@@ -277,9 +277,20 @@ func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
 		"zz-token-tiered-empty-expr-model": "",
 	})
 
+	db := setupModelListControllerTestDB(t)
+	user := model.User{Username: "tiered-list-user", Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{Group: "default", Model: "zz-token-tiered-visible-model", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "zz-token-tiered-empty-expr-model", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "zz-token-tiered-missing-expr-model", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "zz-token-unpriced-model", ChannelId: 1, Enabled: true},
+	}).Error)
+
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+	ctx.Set("id", user.Id)
 	common.SetContextKey(ctx, constant.ContextKeyTokenModelLimitEnabled, true)
 	common.SetContextKey(ctx, constant.ContextKeyTokenModelLimit, map[string]bool{
 		"zz-token-tiered-visible-model":      true,
@@ -295,4 +306,115 @@ func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
 	require.NotContains(t, ids, "zz-token-tiered-empty-expr-model")
 	require.NotContains(t, ids, "zz-token-tiered-missing-expr-model")
 	require.NotContains(t, ids, "zz-token-unpriced-model")
+}
+
+func TestListModelsTokenLimitOnlyIncludesEnabledModels(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	original := operation_setting.SelfUseModeEnabled
+	operation_setting.SelfUseModeEnabled = true
+	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = original })
+
+	originalGroups := setting.UserUsableGroups2JSONString()
+	originalAutoGroups := setting.AutoGroups2JsonString()
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalGroups))
+		require.NoError(t, setting.UpdateAutoGroupsByJsonString(originalAutoGroups))
+	})
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default","agent":"Agent"}`))
+	require.NoError(t, setting.UpdateAutoGroupsByJsonString(`["default","agent","private"]`))
+
+	user := model.User{Username: "restricted-list-user", Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{Group: "default", Model: "gemini-visible-fixture", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "gemini-retired-fixture", ChannelId: 2, Enabled: false},
+		{Group: "default", Model: "text-visible-fixture", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "gpt-4o-gizmo-list-fixture", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "not-allowed-fixture", ChannelId: 1, Enabled: true},
+		{Group: "agent", Model: "gemini-visible-fixture", ChannelId: 1, Enabled: true},
+		{Group: "agent", Model: "agent-only-fixture", ChannelId: 1, Enabled: true},
+		{Group: "private", Model: "private-only-fixture", ChannelId: 1, Enabled: true},
+	}).Error)
+
+	cases := []struct {
+		name      string
+		group     string
+		modelType int
+		allowlist map[string]bool
+		want      []string
+	}{
+		{
+			name: "effective user group", modelType: constant.ChannelTypeOpenAI,
+			allowlist: map[string]bool{
+				"gemini-visible-fixture": true, "gemini-retired-fixture": true, "text-visible-fixture": true,
+				"text-retired-fixture": true, "agent-only-fixture": true, "gpt-4o-gizmo-*": true,
+			},
+			want: []string{"gemini-visible-fixture", "text-visible-fixture", "gpt-4o-gizmo-list-fixture"},
+		},
+		{
+			name: "token group override", group: "agent", modelType: constant.ChannelTypeGemini,
+			allowlist: map[string]bool{"text-visible-fixture": true, "text-retired-fixture": true, "agent-only-fixture": true},
+			want:      []string{"agent-only-fixture"},
+		},
+		{
+			name: "authorized auto groups", group: "auto", modelType: constant.ChannelTypeGemini,
+			allowlist: map[string]bool{
+				"gemini-visible-fixture": true, "agent-only-fixture": true, "private-only-fixture": true, "text-retired-fixture": true,
+			},
+			want: []string{"gemini-visible-fixture", "agent-only-fixture"},
+		},
+		{
+			name: "only withdrawn models", modelType: constant.ChannelTypeAnthropic,
+			allowlist: map[string]bool{"gemini-retired-fixture": true, "text-retired-fixture": true},
+		},
+		{
+			name: "empty allowlist", modelType: constant.ChannelTypeOpenAI,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+			ctx.Set("id", user.Id)
+			common.SetContextKey(ctx, constant.ContextKeyTokenGroup, tc.group)
+			common.SetContextKey(ctx, constant.ContextKeyTokenModelLimitEnabled, true)
+			common.SetContextKey(ctx, constant.ContextKeyTokenModelLimit, tc.allowlist)
+
+			ListModels(ctx, tc.modelType)
+
+			require.Equal(t, http.StatusOK, recorder.Code)
+			switch tc.modelType {
+			case constant.ChannelTypeGemini:
+				var reply struct {
+					Models []struct {
+						Name string `json:"name"`
+					} `json:"models"`
+				}
+				require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &reply))
+				var names []string
+				for _, entry := range reply.Models {
+					names = append(names, entry.Name)
+				}
+				require.ElementsMatch(t, tc.want, names)
+			case constant.ChannelTypeAnthropic:
+				var reply struct {
+					Data    []dto.AnthropicModel `json:"data"`
+					FirstID *string              `json:"first_id"`
+					LastID  *string              `json:"last_id"`
+				}
+				require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &reply))
+				require.NotNil(t, reply.Data)
+				require.Empty(t, reply.Data)
+				require.Nil(t, reply.FirstID)
+				require.Nil(t, reply.LastID)
+			default:
+				names := decodeListModelsResponse(t, recorder)
+				require.Len(t, names, len(tc.want))
+				for _, name := range tc.want {
+					require.Contains(t, names, name)
+				}
+			}
+		})
+	}
 }
