@@ -101,6 +101,11 @@ func authAttemptLimit(scope string, limit int, duration int64) gin.HandlerFunc {
 }
 
 func LoginAttemptLimit() gin.HandlerFunc {
+	if limiter, err := configuredLoginWindow(); err != nil {
+		panic(err)
+	} else if limiter != nil {
+		return limiter
+	}
 	if !common.GetEnvOrDefaultBool("AUTH_ATTEMPT_LIMIT_ENABLED", false) {
 		return func(*gin.Context) {}
 	}
