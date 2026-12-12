@@ -68,6 +68,7 @@ func HandleOAuth(c *gin.Context) {
 	// 2. Check if user is already logged in (bind flow)
 	username := session.Get("username")
 	if username != nil {
+		securityOperation(c).Skip = true // Account binding is not a login attempt.
 		handleOAuthBind(c, provider)
 		return
 	}

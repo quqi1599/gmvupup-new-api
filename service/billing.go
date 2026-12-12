@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -34,6 +35,23 @@ func PreConsumeBilling(c *gin.Context, preConsumedQuota int, relayInfo *relaycom
 			http.StatusBadRequest,
 			types.ErrOptionWithSkipRetry(),
 		)
+	}
+	// Reuse the original funding source and reservation on task retries.
+	if relayInfo != nil && relayInfo.Billing != nil {
+		var err error
+		if session, ok := relayInfo.Billing.(*BillingSession); ok {
+			err = session.reserve(preConsumedQuota, true)
+		} else {
+			err = relayInfo.Billing.Reserve(preConsumedQuota)
+		}
+		if err != nil {
+			var apiErr *types.NewAPIError
+			if errors.As(err, &apiErr) {
+				return apiErr
+			}
+			return types.NewErrorWithStatusCode(err, types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		}
+		return nil
 	}
 	session, apiErr := NewBillingSession(c, relayInfo, preConsumedQuota)
 	if apiErr != nil {

@@ -45,6 +45,7 @@ import EmailBindModal from './personal/modals/EmailBindModal';
 import WeChatBindModal from './personal/modals/WeChatBindModal';
 import AccountDeleteModal from './personal/modals/AccountDeleteModal';
 import ChangePasswordModal from './personal/modals/ChangePasswordModal';
+import AdminActionVerification from '../common/modals/AdminActionVerification';
 import SecureVerificationModal from '../common/modals/SecureVerificationModal';
 import { useSecureVerification } from '../../hooks/common/useSecureVerification';
 
@@ -650,6 +651,7 @@ const PersonalSetting = () => {
         setTurnstileToken={setTurnstileToken}
       />
 
+      <AdminActionVerification />
       <SecureVerificationModal
         visible={isPasskeyVerificationModalVisible}
         verificationMethods={visiblePasskeyVerificationMethods}

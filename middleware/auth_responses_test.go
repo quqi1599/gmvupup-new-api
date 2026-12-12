@@ -145,3 +145,20 @@ func TestResponsesTokenAuthRetainsProviderSecretFallback(t *testing.T) {
 	router.ServeHTTP(recorder, request)
 	require.Equal(t, http.StatusNoContent, recorder.Code)
 }
+
+func TestDeletedTokenOwnerRejectedOnRelayAndQuota(t *testing.T) {
+	key := setupResponsesAuthFixture(t)
+	require.NoError(t, model.DB.Delete(&model.User{}, 910001).Error)
+	for _, auth := range []gin.HandlerFunc{TokenAuthReadOnly(), TokenAuth()} {
+		router := gin.New()
+		router.GET("/test", RequestId(), auth, func(c *gin.Context) {
+			t.Fatal("request reached protected handler")
+		})
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/test", nil)
+		req.Header.Set("Authorization", "Bearer sk-"+key)
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusUnauthorized, w.Code)
+		require.NotContains(t, w.Body.String(), key)
+	}
+}

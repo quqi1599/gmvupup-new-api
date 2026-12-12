@@ -16,7 +16,7 @@ type Token struct {
 	SaaSGiftAccountID string `json:"-" gorm:"column:saas_gift_account_id;size:64;not null;default:'';index"`
 	// SaaSCreditedQuota is a cumulative credit watermark for cache reconciliation.
 	SaaSCreditedQuota int64 `json:"-" gorm:"column:saas_credited_quota;not null;default:0"`
-	// SaaSQuotaRevision orders explicit balance assignments separately from credits.
+	// SaaSQuotaRevision orders debits, refunds and explicit assignments separately from credits.
 	SaaSQuotaRevision  int64          `json:"-" gorm:"column:saas_quota_revision;not null;default:0"`
 	Id                 int            `json:"id"`
 	UserId             int            `json:"user_id" gorm:"index"`
@@ -365,8 +365,9 @@ func GetTokenById(id int) (*Token, error) {
 	var err error = nil
 	err = DB.First(&token, "id = ?", id).Error
 	if shouldUpdateRedis(true, err) {
+		snapshot := token.authSnapshot()
 		gopool.Go(func() {
-			if err := cacheSetToken(token); err != nil {
+			if err := cacheSetToken(snapshot); err != nil {
 				common.SysLog("failed to update user status cache: " + err.Error())
 			}
 		})
@@ -379,8 +380,9 @@ func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
 	defer func() {
 		// Update Redis cache asynchronously on successful DB read
 		if shouldUpdateRedis(fromDB, err) && token != nil {
+			snapshot := token.authSnapshot()
 			gopool.Go(func() {
-				if err := cacheSetToken(*token); err != nil {
+				if err := cacheSetToken(snapshot); err != nil {
 					common.SysLog("failed to update user status cache: " + err.Error())
 				}
 			})
@@ -438,12 +440,11 @@ func (token *Token) Update() (err error) {
 			"remain_quota": token.RemainQuota, "unlimited_quota": token.UnlimitedQuota,
 			"model_limits_enabled": token.ModelLimitsEnabled, "model_limits": token.ModelLimits,
 			"allow_ips": token.AllowIps, "group": token.Group, "cross_group_retry": token.CrossGroupRetry,
-			"rpm_rate_limit": token.RPMRateLimit, "saas_quota_revision": gorm.Expr("CASE WHEN saas_credited_quota > 0 THEN saas_quota_revision + 1 ELSE saas_quota_revision END"),
+			"rpm_rate_limit": token.RPMRateLimit, "saas_quota_revision": gorm.Expr("saas_quota_revision + 1"),
 		})
 	err = result.Error
 	if err == nil && result.RowsAffected == 0 {
-		// MySQL may report zero for an unchanged, uncredited token. Preserve that
-		// no-op behavior while reporting a real exhausted revision counter.
+		// Report an exhausted revision counter separately from a missing token.
 		var current Token
 		readErr := DB.Select("saas_quota_revision").Where("id = ?", token.Id).First(&current).Error
 		if readErr != nil && !errors.Is(readErr, gorm.ErrRecordNotFound) {
@@ -458,12 +459,11 @@ func (token *Token) Update() (err error) {
 func (token *Token) SelectUpdate() (err error) {
 	defer func() {
 		if shouldUpdateRedis(true, err) {
-			gopool.Go(func() {
-				err := cacheSetToken(*token)
-				if err != nil {
-					common.SysLog("failed to update token cache: " + err.Error())
-				}
-			})
+			// Only status and accessed_time were written. Refresh from the DB on
+			// next use instead of re-signing unrelated fields from a cache hit.
+			if cacheErr := cacheDeleteToken(token.Key); cacheErr != nil {
+				common.SysLog("failed to invalidate token cache: " + cacheErr.Error())
+			}
 		}
 	}()
 	// This can update zero values

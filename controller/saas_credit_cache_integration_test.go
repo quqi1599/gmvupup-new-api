@@ -73,7 +73,14 @@ func saasIntegrationCacheKey(token *model.Token) string {
 func warmSaaSIntegrationToken(t *testing.T, token *model.Token) {
 	t.Helper()
 	waitSaaSCreditCacheWorkers(t)
-	require.NoError(t, common.RedisHSetObj(saasIntegrationCacheKey(token), token, time.Hour))
+	// Populate through the production signer. A raw Redis hash is deliberately
+	// rejected by the authentication cache and would exercise the cold path.
+	_, err := model.GetTokenByKey(token.Key, true)
+	require.NoError(t, err)
+	waitSaaSCreditCacheWorkers(t)
+	mac, err := common.RDB.HGet(context.Background(), saasIntegrationCacheKey(token), "CacheMAC").Result()
+	require.NoError(t, err)
+	require.NotEmpty(t, mac)
 }
 
 func assertSaaSIntegrationTokenCache(t *testing.T, token *model.Token, client *redis.Client, remain, used int, credited int64) {

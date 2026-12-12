@@ -287,6 +287,10 @@ func RelaySwapFace(c *gin.Context, info *relaycommon.RelayInfo) *dto.MidjourneyR
 	}
 	if accepted {
 		midjourneyTask.Quota = priceData.Quota
+		midjourneyTask.BillingChannelId = info.ChannelId
+		if !info.IsPlayground {
+			midjourneyTask.TokenId = info.TokenId
+		}
 	}
 	err = midjourneyTask.Insert()
 	if err != nil {
@@ -618,6 +622,10 @@ func RelayMidjourneySubmit(c *gin.Context, relayInfo *relaycommon.RelayInfo) *dt
 	}
 	if consumeQuota && midjResponseWithStatus.StatusCode == http.StatusOK {
 		midjourneyTask.Quota = priceData.Quota
+		midjourneyTask.BillingChannelId = relayInfo.ChannelId
+		if !relayInfo.IsPlayground {
+			midjourneyTask.TokenId = relayInfo.TokenId
+		}
 	}
 
 	if midjResponse.Code == 21 { //21-任务已存在（处理中或者有结果了）

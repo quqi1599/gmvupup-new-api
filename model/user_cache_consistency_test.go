@@ -151,8 +151,9 @@ func TestGetUserCacheRechecksCachedDisabledStatusAgainstDatabase(t *testing.T) {
 	t.Run("stale disabled cache heals to enabled", func(t *testing.T) {
 		user := newUserCacheConsistencyUser(28120, common.UserStatusEnabled, 900)
 		setupUserCacheConsistencyTest(t, user)
-		require.NoError(t, populateUserCache(user))
-		require.NoError(t, common.RDB.HSet(context.Background(), getUserCacheKey(user.Id), "Status", common.UserStatusDisabled).Err())
+		stale := user
+		stale.Status = common.UserStatusDisabled
+		require.NoError(t, populateUserCache(stale))
 
 		cached, err := GetUserCache(user.Id)
 		require.NoError(t, err)

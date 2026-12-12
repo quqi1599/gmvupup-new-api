@@ -1,7 +1,9 @@
 package model
 
 import (
+	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -51,13 +53,25 @@ func cacheGetTokenByKey(key string) (*Token, error) {
 	if _, dirty := dirtySaaSTokenCaches.Load(fmt.Sprintf("token:%s", hmacKey)); dirty {
 		return nil, fmt.Errorf("token cache credit refresh is pending")
 	}
-	var token Token
-	err := common.RedisHGetObj(fmt.Sprintf("token:%s", hmacKey), &token)
+	if common.RDB == nil {
+		return nil, fmt.Errorf("redis client is not initialized")
+	}
+	cacheKey := "token:" + hmacKey
+	fields, err := common.RDB.HGetAll(context.Background(), cacheKey).Result()
 	if err != nil {
 		return nil, err
 	}
-	if token.Id <= 0 || token.UserId <= 0 {
+	expiry, err := strconv.ParseInt(fields["CacheExpiresAt"], 10, 64)
+	if err != nil || fields["DeletedAt"] != "" || fields["RemainQuota"] == "" || fields["UsedQuota"] == "" {
 		return nil, fmt.Errorf("incomplete token cache")
+	}
+	var token Token
+	if err := common.DecodeRedisHash(fields, &token); err != nil {
+		return nil, err
+	}
+	mac, err := token.authMAC(cacheKey, expiry)
+	if err != nil || token.Id <= 0 || token.UserId <= 0 || !validAuthCacheMAC(mac, fields["CacheMAC"], expiry) {
+		return nil, fmt.Errorf("unverified token cache")
 	}
 	token.Key = key
 	return &token, nil

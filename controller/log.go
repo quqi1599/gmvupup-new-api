@@ -418,7 +418,11 @@ func ExportLogByKey(c *gin.Context) {
 	c.Header("X-Accel-Buffering", "no")
 	c.Status(http.StatusOK)
 
-	writer := csv.NewWriter(c.Writer)
+	event := securityOperation(c)
+	event.TokenID, event.TargetID = tokenId, c.GetInt("id")
+	out := &auditExportWriter{ResponseWriter: c.Writer}
+	event.Bytes = &out.written
+	writer := csv.NewWriter(out)
 	if err := writer.Write(tokenLogCsvHeader()); err != nil {
 		common.SysError("failed to write token log csv header: " + err.Error())
 		return
@@ -442,6 +446,8 @@ func ExportLogByKey(c *gin.Context) {
 			flusher.Flush()
 		}
 		if len(logs) < tokenLogExportBatchSize || nextBeforeId == 0 {
+			event.Success = !out.failed && c.Request.Context().Err() == nil
+			event.Rows = &exported
 			return
 		}
 		if err := c.Request.Context().Err(); err != nil {

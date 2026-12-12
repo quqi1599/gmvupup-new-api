@@ -381,7 +381,7 @@ func localDeleteChannelCircuit(channelID int, modelName string) {
 }
 
 func ShouldCountChannelCircuitFailure(relayErr *types.NewAPIError) bool {
-	if relayErr == nil || relayErr.StatusCode == 499 || !types.IsChannelPenaltyAllowed(relayErr) {
+	if relayErr == nil || relayErr.StatusCode == 499 || !types.IsChannelPenaltyAllowed(relayErr) || RelayErrorSource(relayErr) == "local" {
 		return false
 	}
 	switch relayErr.GetErrorCode() {

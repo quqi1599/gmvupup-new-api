@@ -40,7 +40,8 @@ func (w *WalletFunding) PreConsume(amount int) error {
 	if err := model.ReserveUserQuota(w.userId, amount); err != nil {
 		return err
 	}
-	w.consumed = amount
+	// A more expensive retry adds to the original hold.
+	w.consumed += amount
 	return nil
 }
 
@@ -109,11 +110,15 @@ func (s *SubscriptionFunding) Settle(delta int) error {
 }
 
 func (s *SubscriptionFunding) Refund() error {
+	return s.refundWithExtra(0)
+}
+
+func (s *SubscriptionFunding) refundWithExtra(extra int64) error {
 	if s.preConsumed <= 0 {
 		return nil
 	}
 	return refundWithRetry(func() error {
-		return model.RefundSubscriptionPreConsume(s.requestId)
+		return model.RefundSubscriptionPreConsumeWithExtra(s.requestId, extra)
 	})
 }
 

@@ -89,6 +89,7 @@ func AdminGetTokenKey(c *gin.Context) {
 		return
 	}
 
+	auditTokenResult(c, token)
 	common.ApiSuccess(c, gin.H{
 		"key": token.GetFullKey(),
 	})
@@ -104,6 +105,7 @@ func AdminGetTokenKeysBatch(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid request body")
 		return
 	}
+	event := auditTokenBatch(c, tokenBatch.Ids)
 	if len(tokenBatch.Ids) > 100 {
 		common.ApiErrorMsg(c, "too many ids")
 		return
@@ -118,6 +120,7 @@ func AdminGetTokenKeysBatch(c *gin.Context) {
 	for _, t := range tokens {
 		keysMap[t.Id] = t.GetFullKey()
 	}
+	event.Success, event.Affected = true, len(keysMap)
 	common.ApiSuccess(c, gin.H{"keys": keysMap})
 }
 
@@ -128,6 +131,11 @@ func AdminUpdateToken(c *gin.Context) {
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	event := securityOperation(c)
+	event.TokenID = token.Id
+	if statusOnly != "" {
+		event.Action += ".status"
 	}
 	if len(token.Name) > 50 {
 		common.ApiErrorMsg(c, "令牌名称过长")
@@ -184,6 +192,7 @@ func AdminUpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	auditTokenResult(c, cleanToken)
 	if err := adminPopulateTokenFields(cleanToken); err != nil {
 		common.ApiError(c, err)
 		return
@@ -207,6 +216,7 @@ func AdminDeleteToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	auditTokenResult(c, token)
 	common.ApiSuccess(c, nil)
 }
 
@@ -216,11 +226,13 @@ func AdminDeleteTokenBatch(c *gin.Context) {
 		common.ApiErrorMsg(c, "invalid request body")
 		return
 	}
+	event := auditTokenBatch(c, tokenBatch.Ids)
 	count, err := model.BatchDeleteTokensByIds(tokenBatch.Ids)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	event.Success, event.Affected = true, count
 	common.ApiSuccess(c, count)
 }
 func AdminGrantTokenQuota(c *gin.Context) {

@@ -428,6 +428,10 @@ func updateSunoTasks(ctx context.Context, channelId int, taskIds []string, taskM
 			continue
 		}
 
+		previousStatus := task.Status
+		if previousStatus == model.TaskStatusFailure || previousStatus == model.TaskStatusSuccess {
+			continue
+		}
 		task.Status = lo.If(model.TaskStatus(responseItem.Status) != "", model.TaskStatus(responseItem.Status)).Else(task.Status)
 		task.FailReason = lo.If(responseItem.FailReason != "", responseItem.FailReason).Else(task.FailReason)
 		task.SubmitTime = lo.If(responseItem.SubmitTime != 0, responseItem.SubmitTime).Else(task.SubmitTime)
@@ -436,16 +440,19 @@ func updateSunoTasks(ctx context.Context, channelId int, taskIds []string, taskM
 		if responseItem.FailReason != "" || task.Status == model.TaskStatusFailure {
 			logger.LogInfo(ctx, task.TaskID+" 构建失败，"+task.FailReason)
 			task.Progress = "100%"
-			RefundTaskQuota(ctx, task, task.FailReason)
+			task.Status = model.TaskStatusFailure
 		}
 		if responseItem.Status == model.TaskStatusSuccess {
 			task.Progress = "100%"
 		}
 		task.Data = responseItem.Data
 
-		if updateErr := task.Update(); updateErr != nil {
+		// Only the poller that successfully transitions the task may refund it.
+		if won, updateErr := task.UpdateWithStatus(previousStatus); updateErr != nil {
 			common.SysLog("UpdateSunoTask task error: " + updateErr.Error())
 			errs = append(errs, fmt.Errorf("update task %s: %w", responseItem.TaskID, updateErr))
+		} else if won && task.Status == model.TaskStatusFailure {
+			RefundTaskQuota(ctx, task, task.FailReason)
 		}
 	}
 	return errors.Join(errs...)

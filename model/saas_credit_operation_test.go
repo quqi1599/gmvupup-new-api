@@ -366,7 +366,11 @@ func TestSaaSCreditOperationExhaustionRecoveryIsNotReplayed(t *testing.T) {
 	// Later exhaustion is a different business event. Replaying the credit's
 	// delivery must not re-enable the token or add that credit for a second time.
 	require.NoError(t, cacheDecrTokenQuota(token.Key, 50))
-	require.NoError(t, common.RDB.HSet(context.Background(), tokenCacheKey(token.Key), "Status", common.TokenStatusExhausted).Err())
+	persisted.Status, persisted.RemainQuota = common.TokenStatusExhausted, 0
+	require.NoError(t, DB.Model(&Token{}).Where("id = ?", token.Id).Updates(map[string]any{
+		"status": persisted.Status, "remain_quota": 0,
+	}).Error)
+	require.NoError(t, cacheSetToken(persisted))
 	_, err = ApplySaaSCreditOperation(context.Background(), req)
 	require.NoError(t, err)
 	cached, err = cacheGetTokenByKey(token.Key)

@@ -36,6 +36,7 @@ export const useSecureVerification = ({
   onError,
   successMessage,
   autoReset = true,
+  eager = true,
 } = {}) => {
   const { t } = useTranslation();
 
@@ -67,8 +68,8 @@ export const useSecureVerification = ({
 
   // 初始化时检查验证方式
   useEffect(() => {
-    checkVerificationMethods();
-  }, [checkVerificationMethods]);
+    if (eager) checkVerificationMethods();
+  }, [checkVerificationMethods, eager]);
 
   // 重置状态
   const resetState = useCallback(() => {
@@ -89,7 +90,17 @@ export const useSecureVerification = ({
       // 检查验证方式
       const methods = await checkVerificationMethods();
 
-      if (!methods.has2FA && !methods.hasPasskey) {
+      const canUsePassword =
+        options.allowPassword &&
+        options.challenge &&
+        methods.confirmed &&
+        !methods.has2FA &&
+        !methods.hasPasskey;
+      if (
+        !methods.has2FA &&
+        !(methods.hasPasskey && methods.passkeySupported) &&
+        !canUsePassword
+      ) {
         const errorMessage = t('您需要先启用两步验证或 Passkey 才能执行此操作');
         showError(errorMessage);
         onError?.(new Error(errorMessage));
@@ -97,7 +108,13 @@ export const useSecureVerification = ({
       }
 
       // 设置默认验证方式
-      let defaultMethod = preferredMethod;
+      let defaultMethod = canUsePassword ? 'password' : preferredMethod;
+      if (
+        defaultMethod === 'passkey' &&
+        !(methods.hasPasskey && methods.passkeySupported)
+      ) {
+        defaultMethod = null;
+      }
       if (!defaultMethod) {
         if (methods.hasPasskey && methods.passkeySupported) {
           defaultMethod = 'passkey';
@@ -109,6 +126,8 @@ export const useSecureVerification = ({
       setVerificationState((prev) => ({
         ...prev,
         method: defaultMethod,
+        challenge: options.challenge,
+        code: '',
         apiCall,
         title,
         description,
@@ -132,7 +151,11 @@ export const useSecureVerification = ({
 
       try {
         // 先调用验证 API，成功后后端会设置 session
-        await SecureVerificationService.verify(method, code);
+        await SecureVerificationService.verify(
+          method,
+          code,
+          verificationState.challenge,
+        );
 
         // 验证成功，调用业务 API（此时中间件会通过）
         const result = await verificationState.apiCall();
@@ -161,6 +184,7 @@ export const useSecureVerification = ({
     },
     [
       verificationState.apiCall,
+      verificationState.challenge,
       successMessage,
       onSuccess,
       onError,
@@ -233,7 +257,10 @@ export const useSecureVerification = ({
         // 检查是否是需要验证的错误
         if (isVerificationRequiredError(error)) {
           // 自动触发验证流程
-          await startVerification(apiCall, options);
+          await startVerification(apiCall, {
+            ...options,
+            challenge: error.response.data.challenge,
+          });
           // 不抛出错误，让验证模态框处理
           return null;
         }

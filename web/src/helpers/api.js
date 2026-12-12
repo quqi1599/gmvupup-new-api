@@ -97,6 +97,15 @@ export function updateAPI() {
 API.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (
+      error.response?.status === 403 &&
+      error.response?.data?.challenge &&
+      ['USER_ACTION_VERIFICATION_REQUIRED', 'VERIFICATION_REQUIRED'].includes(
+        error.response.data.code,
+      )
+    ) {
+      return Promise.reject(error);
+    }
     // 如果请求配置中显式要求跳过全局错误处理，则不弹出默认错误提示
     if (error.config && error.config.skipErrorHandler) {
       return Promise.reject(error);

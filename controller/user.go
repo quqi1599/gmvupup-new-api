@@ -13,7 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/i18n"
-	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
@@ -59,7 +59,7 @@ func Login(c *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, model.ErrDatabase):
-			common.SysLog(fmt.Sprintf("Login database error for user %s: %v", username, err))
+			common.SysLog("Login database error attempt=" + c.GetString(common.AttemptIdKey))
 			common.ApiErrorI18n(c, i18n.MsgDatabaseError)
 		case errors.Is(err, model.ErrUserEmptyCredentials):
 			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
@@ -83,6 +83,7 @@ func Login(c *gin.Context) {
 			return
 		}
 
+		securityOperation(c).Skip = true
 		c.JSON(http.StatusOK, gin.H{
 			"message": i18n.T(c, i18n.MsgUserRequire2FA),
 			"success": true,
@@ -102,8 +103,8 @@ func setupLogin(user *model.User, c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"success": false, "message": "account is not available for interactive access"})
 		return
 	}
-	model.UpdateUserLastLoginAt(user.Id)
 	session := sessions.Default(c)
+	middleware.ClearPendingAction(c)
 	session.Set("id", user.Id)
 	session.Set("username", user.Username)
 	session.Set("role", user.Role)
@@ -114,6 +115,9 @@ func setupLogin(user *model.User, c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgUserSessionSaveFailed)
 		return
 	}
+	model.UpdateUserLastLoginAt(user.Id)
+	event := securityOperation(c)
+	event.ActorID, event.ActorRole, event.Success = user.Id, user.Role, true
 	c.JSON(http.StatusOK, gin.H{
 		"message": "",
 		"success": true,
@@ -344,6 +348,8 @@ func GenerateAccessToken(c *gin.Context) {
 		return
 	}
 
+	event := securityOperation(c)
+	event.TargetID, event.Success = id, true
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -896,6 +902,15 @@ func ManageUser(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	event := securityOperation(c)
+	event.TargetID = req.Id
+	switch req.Action {
+	case "enable", "disable", "promote", "demote", "delete":
+		event.Action = "user." + req.Action
+	case "add_quota":
+		manageUserQuota(c, req)
+		return
+	}
 	user := model.User{
 		Id: req.Id,
 	}
@@ -960,53 +975,6 @@ func ManageUser(c *gin.Context) {
 			return
 		}
 		user.Role = common.RoleCommonUser
-	case "add_quota":
-		adminName := c.GetString("username")
-		adminId := c.GetInt("id")
-		adminInfo := map[string]interface{}{
-			"admin_id":       adminId,
-			"admin_username": adminName,
-		}
-		switch req.Mode {
-		case "add":
-			if req.Value <= 0 {
-				common.ApiErrorI18n(c, i18n.MsgUserQuotaChangeZero)
-				return
-			}
-			if err := model.IncreaseUserQuota(user.Id, req.Value, true); err != nil {
-				common.ApiError(c, err)
-				return
-			}
-			model.RecordLogWithAdminInfo(user.Id, model.LogTypeManage,
-				fmt.Sprintf("管理员增加用户额度 %s", logger.LogQuota(req.Value)), adminInfo)
-		case "subtract":
-			if req.Value <= 0 {
-				common.ApiErrorI18n(c, i18n.MsgUserQuotaChangeZero)
-				return
-			}
-			if err := model.DecreaseUserQuota(user.Id, req.Value, true); err != nil {
-				common.ApiError(c, err)
-				return
-			}
-			model.RecordLogWithAdminInfo(user.Id, model.LogTypeManage,
-				fmt.Sprintf("管理员减少用户额度 %s", logger.LogQuota(req.Value)), adminInfo)
-		case "override":
-			oldQuota := user.Quota
-			if err := model.DB.Model(&model.User{}).Where("id = ?", user.Id).Update("quota", req.Value).Error; err != nil {
-				common.ApiError(c, err)
-				return
-			}
-			model.RecordLogWithAdminInfo(user.Id, model.LogTypeManage,
-				fmt.Sprintf("管理员覆盖用户额度从 %s 为 %s", logger.LogQuota(oldQuota), logger.LogQuota(req.Value)), adminInfo)
-		default:
-			common.ApiErrorI18n(c, i18n.MsgInvalidParams)
-			return
-		}
-		c.JSON(http.StatusOK, gin.H{
-			"success": true,
-			"message": "",
-		})
-		return
 	}
 
 	if err := user.Update(false); err != nil {
@@ -1025,6 +993,7 @@ func ManageUser(c *gin.Context) {
 			common.SysLog(fmt.Sprintf("failed to invalidate tokens cache for user %d: %s", user.Id, err.Error()))
 		}
 	}
+	event.Success = true
 	clearUser := model.User{
 		Role:   user.Role,
 		Status: user.Status,

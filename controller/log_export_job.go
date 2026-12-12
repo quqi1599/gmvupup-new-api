@@ -65,6 +65,8 @@ func CreateTokenLogExportJob(c *gin.Context) {
 		return
 	}
 	if activeJob != nil {
+		event := auditExportJob(c, activeJob)
+		event.Action, event.Success = "log.export_reuse", true
 		common.ApiSuccess(c, buildTokenLogExportJobResponse(activeJob))
 		return
 	}
@@ -75,6 +77,7 @@ func CreateTokenLogExportJob(c *gin.Context) {
 		return
 	}
 
+	auditExportJob(c, job).Success = true
 	cleanupExpiredTokenLogExportJobs()
 	go runTokenLogExportJob(job.Id)
 	common.ApiSuccess(c, buildTokenLogExportJobResponse(job))
@@ -104,6 +107,9 @@ func DownloadTokenLogExportJob(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	event := auditExportJob(c, job)
+	event.AuthMethod = "download_token"
+	event.FileBytes, event.Bytes = job.FileSize, new(int64)
 	if job.Status != model.LogExportJobStatusSucceeded {
 		common.ApiErrorMsg(c, "导出任务尚未完成")
 		return
@@ -124,7 +130,19 @@ func DownloadTokenLogExportJob(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	c.Header("Content-Type", "application/gzip")
 	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, job.FileName))
-	c.File(job.FilePath)
+	out := &auditExportWriter{ResponseWriter: c.Writer}
+	http.ServeFile(out, c.Request, job.FilePath)
+	switch c.Writer.Status() {
+	case http.StatusOK:
+		event.Bytes = &out.written
+		event.Success = !out.failed && out.written == job.FileSize
+	case http.StatusPartialContent:
+		event.Bytes = &out.written
+		event.Action = "log.download_partial"
+		event.Success = !out.failed && out.written > 0
+	case http.StatusNotModified:
+		event.Action, event.Success = "log.download_not_modified", true
+	}
 }
 
 func runTokenLogExportJob(jobId string) {

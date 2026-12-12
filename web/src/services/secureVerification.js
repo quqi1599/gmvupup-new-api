@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import { API, showError } from '../helpers';
+import { API } from '../helpers';
 import {
   prepareCredentialRequestOptions,
   buildAssertionResult,
@@ -42,13 +42,6 @@ export class SecureVerificationService {
           isPasskeySupported(),
         ]);
 
-      // console.log('=== DEBUGGING VERIFICATION METHODS ===');
-      // console.log('2FA Response:', JSON.stringify(twoFAResponse, null, 2));
-      // console.log(
-      //   'Passkey Response:',
-      //   JSON.stringify(passkeyResponse, null, 2),
-      // );
-
       const has2FA =
         twoFAResponse.data?.success &&
         twoFAResponse.data?.data?.enabled === true;
@@ -56,24 +49,13 @@ export class SecureVerificationService {
         passkeyResponse.data?.success &&
         passkeyResponse.data?.data?.enabled === true;
 
-      console.log('has2FA calculation:', {
-        success: twoFAResponse.data?.success,
-        dataExists: !!twoFAResponse.data?.data,
-        enabled: twoFAResponse.data?.data?.enabled,
-        result: has2FA,
-      });
-
-      console.log('hasPasskey calculation:', {
-        success: passkeyResponse.data?.success,
-        dataExists: !!passkeyResponse.data?.data,
-        enabled: passkeyResponse.data?.data?.enabled,
-        result: hasPasskey,
-      });
-
       const result = {
         has2FA,
         hasPasskey,
         passkeySupported,
+        confirmed: Boolean(
+          twoFAResponse.data?.success && passkeyResponse.data?.success,
+        ),
       };
 
       return result;
@@ -92,7 +74,7 @@ export class SecureVerificationService {
    * @param {string} code - 验证码
    * @returns {Promise<void>}
    */
-  static async verify2FA(code) {
+  static async verify2FA(code, challenge) {
     if (!code?.trim()) {
       throw new Error('请输入验证码或备用码');
     }
@@ -101,6 +83,7 @@ export class SecureVerificationService {
     const verifyResponse = await API.post('/api/verify', {
       method: '2fa',
       code: code.trim(),
+      challenge,
     });
 
     if (!verifyResponse.data?.success) {
@@ -114,7 +97,7 @@ export class SecureVerificationService {
    * 执行Passkey验证
    * @returns {Promise<void>}
    */
-  static async verifyPasskey() {
+  static async verifyPasskey(challenge) {
     try {
       // 开始Passkey验证
       const beginResponse = await API.post('/api/user/passkey/verify/begin');
@@ -148,6 +131,7 @@ export class SecureVerificationService {
       // 调用通用验证 API 设置 session（Passkey 验证已完成）
       const verifyResponse = await API.post('/api/verify', {
         method: 'passkey',
+        challenge,
       });
 
       if (!verifyResponse.data?.success) {
@@ -172,12 +156,24 @@ export class SecureVerificationService {
    * @param {string} code - 2FA验证码（当method为'2fa'时必需）
    * @returns {Promise<void>}
    */
-  static async verify(method, code = '') {
+  static async verify(method, code = '', challenge) {
     switch (method) {
       case '2fa':
-        return await this.verify2FA(code);
+        return await this.verify2FA(code, challenge);
       case 'passkey':
-        return await this.verifyPasskey();
+        return await this.verifyPasskey(challenge);
+      case 'password': {
+        if (!challenge || !code) throw new Error('请输入密码');
+        const response = await API.post('/api/verify', {
+          method,
+          code,
+          challenge,
+        });
+        if (!response.data?.success) {
+          throw new Error(response.data?.message || '验证失败');
+        }
+        return;
+      }
       default:
         throw new Error(`不支持的验证方式: ${method}`);
     }

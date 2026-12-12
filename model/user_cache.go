@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -93,7 +94,8 @@ func getUserCacheKey(userId int) string {
 }
 
 func getUserCacheGenerationKey(userId int) string {
-	return fmt.Sprintf("user:auth-generation:%d", userId)
+	// Hash-tag the fence, never rename the live wallet cache.
+	return "user:auth-generation:{" + getUserCacheKey(userId) + "}"
 }
 
 func getUserCacheEpochKey() string {
@@ -236,14 +238,13 @@ local current = redis.call('GET', KEYS[2]) or '0'
 if current ~= ARGV[1] then
   return 0
 end
-local epoch = redis.call('GET', KEYS[3]) or '0'
-if epoch ~= ARGV[2] then
-  return 0
-end
+-- The generation above fences real mutations. Never let an unverified
+-- hash veto DB repair. Readers reject a pre-rollover epoch independently.
 redis.call('HSET', KEYS[1],
   'Id', ARGV[3], 'Group', ARGV[4], 'Email', ARGV[5],
   'Quota', ARGV[6], 'Status', ARGV[7], 'Username', ARGV[8],
-  'Setting', ARGV[9], 'CacheSchema', ARGV[10], 'CacheEpoch', ARGV[2])
+  'Setting', ARGV[9], 'CacheSchema', ARGV[10], 'CacheEpoch', ARGV[2],
+  'CacheExpiresAt', ARGV[12], 'CacheMAC', ARGV[13])
 local ttl = tonumber(ARGV[11])
 if ttl ~= nil and ttl > 0 then
   redis.call('EXPIRE', KEYS[1], ttl)
@@ -263,10 +264,16 @@ func populateUserCacheAtGeneration(user User, expectedGeneration int64) (bool, e
 	}
 
 	base := user.ToBaseUser()
+	ttl := authSnapshotTTL()
+	expiry := time.Now().Add(time.Duration(ttl) * time.Second).UnixMilli()
+	mac, err := base.authMAC(strconv.FormatInt(epoch, 10), expiry)
+	if err != nil {
+		return false, err
+	}
 	result, err := common.RDB.Eval(
 		context.Background(),
 		populateUserCacheLua,
-		[]string{getUserCacheKey(user.Id), getUserCacheGenerationKey(user.Id), getUserCacheEpochKey()},
+		[]string{getUserCacheKey(user.Id), getUserCacheGenerationKey(user.Id)},
 		expectedGeneration,
 		epoch,
 		base.Id,
@@ -277,7 +284,7 @@ func populateUserCacheAtGeneration(user User, expectedGeneration int64) (bool, e
 		base.Username,
 		base.Setting,
 		base.CacheSchema,
-		common.RedisKeyCacheSeconds(),
+		ttl, expiry, mac,
 	).Int()
 	if err != nil {
 		return false, err
@@ -413,14 +420,6 @@ func cacheGetUserBase(userId int) (*UserBase, error) {
 	return result, err
 }
 
-const readUserCacheLua = `
-local result = {redis.call('GET', KEYS[2]) or '0'}
-local values = redis.call('HGETALL', KEYS[1])
-for index = 1, #values do
-  result[#result + 1] = values[index]
-end
-return result`
-
 func readUserCacheHash(userId int) (*UserBase, error) {
 	if !common.RedisEnabled {
 		return nil, newUserCacheReadError(common.UserAuthCacheReadMiss, fmt.Errorf("redis is not enabled"))
@@ -432,33 +431,18 @@ func readUserCacheHash(userId int) (*UserBase, error) {
 		return nil, newUserCacheReadError(common.UserAuthCacheReadRedisError, err)
 	}
 
-	rawValues, err := common.RDB.Eval(
-		context.Background(),
-		readUserCacheLua,
-		[]string{getUserCacheKey(userId), getUserCacheEpochKey()},
-	).Slice()
-	if err != nil {
+	// The global epoch and per-user hash are on different slots. Read the
+	// epoch last and compare it to the authenticated snapshot, never in a
+	// cross-slot script. A rollover yields a miss and a fenced DB refill.
+	ctx := context.Background()
+	pipe := common.RDB.Pipeline()
+	defer pipe.Close()
+	fields := pipe.HGetAll(ctx, getUserCacheKey(userId))
+	epoch := pipe.Get(ctx, getUserCacheEpochKey())
+	if _, err := pipe.Exec(ctx); err != nil {
 		return nil, newUserCacheReadError(common.UserAuthCacheReadRedisError, fmt.Errorf("failed to load user cache: %w", err))
 	}
-	if len(rawValues) == 0 {
-		return nil, newUserCacheReadError(common.UserAuthCacheReadRedisError, fmt.Errorf("user cache epoch result is empty"))
-	}
-	currentEpoch, ok := rawValues[0].(string)
-	if !ok {
-		return nil, newUserCacheReadError(common.UserAuthCacheReadRedisError, fmt.Errorf("invalid user cache epoch result"))
-	}
-	values := make(map[string]string, (len(rawValues)-1)/2)
-	if (len(rawValues)-1)%2 != 0 {
-		return nil, newUserCacheReadError(common.UserAuthCacheReadPartial, fmt.Errorf("invalid user cache hash result"))
-	}
-	for index := 1; index < len(rawValues); index += 2 {
-		field, fieldOK := rawValues[index].(string)
-		value, valueOK := rawValues[index+1].(string)
-		if !fieldOK || !valueOK {
-			return nil, newUserCacheReadError(common.UserAuthCacheReadPartial, fmt.Errorf("invalid user cache field encoding"))
-		}
-		values[field] = value
-	}
+	currentEpoch, values := epoch.Val(), fields.Val()
 	if len(values) == 0 {
 		return nil, newUserCacheReadError(common.UserAuthCacheReadMiss, fmt.Errorf("user cache not found"))
 	}
@@ -499,7 +483,7 @@ func readUserCacheHash(userId int) (*UserBase, error) {
 		return nil, newUserCacheReadError(common.UserAuthCacheReadStale, fmt.Errorf("user cache epoch is stale"))
 	}
 
-	return &UserBase{
+	base := &UserBase{
 		Id:          cachedID,
 		Group:       values["Group"],
 		Email:       values["Email"],
@@ -508,7 +492,16 @@ func readUserCacheHash(userId int) (*UserBase, error) {
 		Username:    values["Username"],
 		Setting:     values["Setting"],
 		CacheSchema: cacheSchema,
-	}, nil
+	}
+	expiry, err := strconv.ParseInt(values["CacheExpiresAt"], 10, 64)
+	if err != nil {
+		return nil, newUserCacheReadError(common.UserAuthCacheReadStale, fmt.Errorf("invalid user cache expiry"))
+	}
+	mac, err := base.authMAC(currentEpoch, expiry)
+	if err != nil || !validAuthCacheMAC(mac, values["CacheMAC"], expiry) {
+		return nil, newUserCacheReadError(common.UserAuthCacheReadStale, fmt.Errorf("unverified user cache"))
+	}
+	return base, nil
 }
 
 const mutateCompleteUserCacheLua = `
@@ -530,8 +523,7 @@ end
 if values[5] ~= ARGV[2] then
   return 0
 end
-local epoch = redis.call('GET', KEYS[2]) or '0'
-if values[6] ~= epoch then
+if values[6] ~= ARGV[#ARGV] then
   return 0
 end
 if ARGV[3] == 'quota_delta' then
@@ -561,17 +553,19 @@ func mutateCompleteUserCache(userId int, operation string, args ...interface{}) 
 		common.RecordUserCacheMutation(common.UserCacheMutationError)
 		return fmt.Errorf("redis client is not initialized")
 	}
-	if err := ensureUserCacheEpoch(); err != nil {
+	epoch, err := getUserCacheEpoch()
+	if err != nil {
 		common.RecordUserCacheMutation(common.UserCacheMutationError)
 		return err
 	}
 
 	redisArgs := []interface{}{userId, userCacheSchemaVersion, operation}
 	redisArgs = append(redisArgs, args...)
+	redisArgs = append(redisArgs, epoch)
 	result, err := common.RDB.Eval(
 		context.Background(),
 		mutateCompleteUserCacheLua,
-		[]string{getUserCacheKey(userId), getUserCacheEpochKey()},
+		[]string{getUserCacheKey(userId)},
 		redisArgs...,
 	).Int()
 	if err != nil {

@@ -55,6 +55,7 @@ func grantTokenQuota(c *gin.Context, enforceSaaSTopupExclusion bool) {
 		return
 	}
 
+	securityOperation(c).TokenID = req.TokenID
 	if req.TokenID <= 0 || req.UserID <= 0 {
 		common.ApiErrorMsg(c, "invalid request body")
 		return
@@ -98,6 +99,7 @@ func grantTokenQuota(c *gin.Context, enforceSaaSTopupExclusion bool) {
 		common.ApiError(c, err)
 		return
 	}
+	auditTokenResult(c, token)
 	model.RecordLog(token.UserId, model.LogTypeTopup, formatTokenQuotaGrantLog(token, req.Amount, req.Note))
 
 	token, err = model.GetTokenById(req.TokenID)

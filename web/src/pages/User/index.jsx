@@ -18,11 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import React from 'react';
+import AdminActionVerification from '../../components/common/modals/AdminActionVerification';
 import UsersTable from '../../components/table/users';
 
 const User = () => {
   return (
     <div className='mt-[60px] px-2'>
+      <AdminActionVerification />
       <UsersTable />
     </div>
   );

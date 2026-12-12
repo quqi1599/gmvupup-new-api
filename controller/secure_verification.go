@@ -1,11 +1,13 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -26,8 +28,9 @@ const (
 )
 
 type UniversalVerifyRequest struct {
-	Method string `json:"method"` // "2fa" 或 "passkey"
-	Code   string `json:"code,omitempty"`
+	Method    string `json:"method"`
+	Challenge string `json:"challenge,omitempty"`
+	Code      string `json:"code,omitempty"`
 }
 
 type VerificationStatusResponse struct {
@@ -36,7 +39,7 @@ type VerificationStatusResponse struct {
 }
 
 // UniversalVerify 通用验证接口
-// 支持 2FA 和 Passkey 验证，验证成功后在 session 中记录时间戳
+// 管理操作的授权仅可用于发起验证的那一次请求，其他操作维持原有验证流程。
 func UniversalVerify(c *gin.Context) {
 	userId := c.GetInt("id")
 	if userId == 0 {
@@ -53,9 +56,18 @@ func UniversalVerify(c *gin.Context) {
 		return
 	}
 
-	// 获取用户信息
-	user := &model.User{Id: userId}
-	if err := user.FillUserById(); err != nil {
+	allowPassword := false
+	if req.Challenge != "" {
+		var valid bool
+		allowPassword, valid = middleware.PendingAction(c, req.Challenge)
+		if !valid {
+			common.ApiError(c, errors.New("验证请求已失效，请重新操作"))
+			return
+		}
+	}
+
+	user, err := model.GetUserById(userId, true)
+	if err != nil {
 		common.ApiError(c, fmt.Errorf("获取用户信息失败: %v", err))
 		return
 	}
@@ -65,14 +77,28 @@ func UniversalVerify(c *gin.Context) {
 		return
 	}
 
+	if req.Challenge != "" && (user.Role < common.RoleAdminUser || user.Role != c.GetInt("role")) {
+		common.ApiError(c, errors.New("用户权限已变更，请重新登录"))
+		return
+	}
+
 	// 检查用户的验证方式
-	twoFA, _ := model.GetTwoFAByUserId(userId)
+	twoFA, err := model.GetTwoFAByUserId(userId)
+	if err != nil {
+		common.ApiError(c, errors.New("获取验证方式失败"))
+		return
+	}
 	has2FA := twoFA != nil && twoFA.IsEnabled
 
 	passkey, passkeyErr := model.GetPasskeyByUserID(userId)
-	hasPasskey := passkeyErr == nil && passkey != nil
+	if passkeyErr != nil && !errors.Is(passkeyErr, model.ErrPasskeyNotFound) {
+		common.ApiError(c, errors.New("获取验证方式失败"))
+		return
+	}
+	hasPasskey := passkey != nil
+	allowPassword = allowPassword && user.Role >= common.RoleAdminUser && !has2FA && !hasPasskey && user.Password != ""
 
-	if !has2FA && !hasPasskey {
+	if !has2FA && !hasPasskey && !allowPassword {
 		common.ApiError(c, fmt.Errorf("用户未启用2FA或Passkey"))
 		return
 	}
@@ -80,9 +106,15 @@ func UniversalVerify(c *gin.Context) {
 	// 根据验证方式进行验证
 	var verified bool
 	var verifyMethod string
-	var err error
-
 	switch req.Method {
+	case "password":
+		if !allowPassword {
+			common.ApiError(c, errors.New("该操作不支持密码验证"))
+			return
+		}
+		verified = req.Code != "" && common.ValidatePasswordAndHash(req.Code, user.Password)
+		verifyMethod = "密码"
+
 	case "2fa":
 		if !has2FA {
 			common.ApiError(c, fmt.Errorf("用户未启用2FA"))
@@ -122,8 +154,12 @@ func UniversalVerify(c *gin.Context) {
 		return
 	}
 
-	// 验证成功，在 session 中记录时间戳
-	now, err := setSecureVerificationSession(c, req.Method)
+	now := time.Now().Unix()
+	if req.Challenge != "" {
+		err = middleware.GrantAction(c, req.Challenge)
+	} else {
+		now, err = setSecureVerificationSession(c, req.Method)
+	}
 	if err != nil {
 		common.ApiError(c, fmt.Errorf("保存验证状态失败: %v", err))
 		return

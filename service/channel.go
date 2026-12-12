@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -42,6 +43,36 @@ func EnableChannel(channelId int, usingKey string, channelName string) {
 	}
 }
 
+// RelayErrorSource distinguishes failures of the request from health signals.
+// Preserve our transport timeouts and the explicit upstream-response marker.
+func RelayErrorSource(err *types.NewAPIError) string {
+	if err == nil {
+		return ""
+	}
+	if types.IsChannelError(err) {
+		return "channel"
+	}
+	if err.HasUpstreamResponse() || err.GetErrorType() != types.ErrorTypeNewAPIError {
+		return "upstream"
+	}
+	switch err.GetErrorCode() {
+	case types.ErrorCodeDoRequestFailed, types.ErrorCodeUpstreamConnectionTimeout,
+		types.ErrorCodeUpstreamTLSHandshakeTimeout, types.ErrorCodeUpstreamRequestWriteTimeout,
+		types.ErrorCodeUpstreamResponseHeaderTimeout, types.ErrorCodeUpstreamNonStreamTimeout,
+		types.ErrorCodeUpstreamFirstEventTimeout, types.ErrorCodeUpstreamStreamIncomplete:
+		return "transport"
+	case types.ErrorCodeReadResponseBodyFailed, types.ErrorCodeBadResponseStatusCode,
+		types.ErrorCodeBadResponse, types.ErrorCodeBadResponseBody, types.ErrorCodeEmptyResponse,
+		types.ErrorCodeAwsInvokeError, types.ErrorCodeAuthUnavailable:
+		return "upstream"
+	}
+	var inner *types.NewAPIError
+	if errors.As(err.Unwrap(), &inner) && inner != err {
+		return RelayErrorSource(inner)
+	}
+	return "local"
+}
+
 func ShouldDisableChannel(err *types.NewAPIError) bool {
 	if !common.AutomaticDisableChannelEnabled {
 		return false
@@ -52,8 +83,11 @@ func ShouldDisableChannel(err *types.NewAPIError) bool {
 	if types.IsUpstreamClientRejected(err) {
 		return false
 	}
-	if types.IsChannelError(err) {
+	switch RelayErrorSource(err) {
+	case "channel":
 		return true
+	case "local":
+		return false
 	}
 	if types.IsSkipRetryError(err) && !types.IsChannelPenaltyAllowed(err) {
 		return false

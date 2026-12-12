@@ -164,6 +164,7 @@ func GetTokenKey(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	auditTokenResult(c, token)
 	common.ApiSuccess(c, gin.H{
 		"key": token.GetFullKey(),
 	})
@@ -315,6 +316,7 @@ func AddToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	auditTokenResult(c, &cleanToken)
 	common.ApiSuccess(c, buildCreatedTokenResponse(&cleanToken))
 }
 
@@ -326,6 +328,8 @@ func DeleteToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	event := securityOperation(c)
+	event.Success, event.TargetID = true, userId
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -340,6 +344,11 @@ func UpdateToken(c *gin.Context) {
 	if err != nil {
 		common.ApiError(c, err)
 		return
+	}
+	event := securityOperation(c)
+	event.TokenID = token.Id
+	if statusOnly != "" {
+		event.Action += ".status"
 	}
 	if len(token.Name) > 50 {
 		common.ApiErrorI18n(c, i18n.MsgTokenNameTooLong)
@@ -390,6 +399,7 @@ func UpdateToken(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	auditTokenResult(c, cleanToken)
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -408,11 +418,13 @@ func DeleteTokenBatch(c *gin.Context) {
 		return
 	}
 	userId := c.GetInt("id")
+	event := auditTokenBatch(c, tokenBatch.Ids)
 	count, err := model.BatchDeleteTokens(tokenBatch.Ids, userId)
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
+	event.Success, event.Affected = true, count
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"message": "",
@@ -426,6 +438,7 @@ func GetTokenKeysBatch(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
+	event := auditTokenBatch(c, tokenBatch.Ids)
 	if len(tokenBatch.Ids) > 100 {
 		common.ApiErrorI18n(c, i18n.MsgBatchTooMany, map[string]any{"Max": 100})
 		return
@@ -440,5 +453,6 @@ func GetTokenKeysBatch(c *gin.Context) {
 	for _, t := range tokens {
 		keysMap[t.Id] = t.GetFullKey()
 	}
+	event.Success, event.Affected = true, len(keysMap)
 	common.ApiSuccess(c, gin.H{"keys": keysMap})
 }

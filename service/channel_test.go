@@ -41,3 +41,27 @@ func TestShouldDisableChannelSeparatesNoReplayFromNoPenalty(t *testing.T) {
 	)
 	require.True(t, ShouldDisableChannel(postWriteUpstreamFailure))
 }
+
+func TestRequestErrorsDoNotAffectChannelHealth(t *testing.T) {
+	old, ranges := common.AutomaticDisableChannelEnabled, operation_setting.AutomaticDisableStatusCodeRanges
+	t.Cleanup(func() {
+		common.AutomaticDisableChannelEnabled = old
+		operation_setting.AutomaticDisableStatusCodeRanges = ranges
+	})
+	common.AutomaticDisableChannelEnabled = true
+	operation_setting.AutomaticDisableStatusCodeRanges = []operation_setting.StatusCodeRange{{Start: 401, End: 599}}
+	upstream := types.NewOpenAIError(errors.New("upstream"), types.ErrorCodeBadResponseStatusCode, 401)
+	for _, tc := range []struct {
+		err  *types.NewAPIError
+		want bool
+	}{
+		{types.NewErrorWithStatusCode(errors.New("conversion"), types.ErrorCodeConvertRequestFailed, 401), false},
+		{types.NewError(errors.New("local"), types.ErrorCodeReadRequestBodyFailed), false},
+		{types.NewError(errors.New("bad config"), types.ErrorCodeChannelInvalidKey), true},
+		{types.NewErrorWithStatusCode(upstream, types.ErrorCodeInvalidRequest, 401), true},
+		{types.NewErrorWithStatusCode(errors.New("upstream"), types.ErrorCodeInvalidRequest, 503, types.ErrOptionWithUpstreamResponse()), true},
+	} {
+		require.Equal(t, tc.want, ShouldDisableChannel(tc.err), tc.err)
+		require.Equal(t, tc.want, ShouldCountChannelCircuitFailure(tc.err), tc.err)
+	}
+}

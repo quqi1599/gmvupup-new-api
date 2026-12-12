@@ -80,6 +80,36 @@ const SecureVerificationModal = ({
     }
   };
 
+  if (visible && method === 'password') {
+    const submit = () => {
+      if (code && !loading) onVerify(method, code);
+    };
+    return (
+      <Modal
+        title={title || t('安全验证')}
+        visible
+        onCancel={loading ? undefined : onCancel}
+        closeOnEsc={!loading}
+        onOk={submit}
+        okText={t('验证')}
+        okButtonProps={{ disabled: !code || loading, loading }}
+        width={460}
+        style={{ maxWidth: '90vw' }}
+      >
+        <Typography.Paragraph>{description}</Typography.Paragraph>
+        <Input
+          mode='password'
+          autoComplete='current-password'
+          placeholder={t('请输入密码')}
+          value={code}
+          onChange={onCodeChange}
+          onEnterPress={submit}
+          disabled={loading}
+        />
+      </Modal>
+    );
+  }
+
   // 如果用户没有启用任何验证方式
   if (visible && !has2FA && !hasPasskey) {
     return (

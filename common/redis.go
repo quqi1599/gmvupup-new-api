@@ -173,9 +173,13 @@ func RedisHGetObj(key string, obj interface{}) error {
 		return fmt.Errorf("key %s not found in Redis", key)
 	}
 
-	// Handle both pointer and non-pointer values
+	return DecodeRedisHash(result, obj)
+}
+
+// DecodeRedisHash lets callers validate metadata from the same HGETALL snapshot.
+func DecodeRedisHash(result map[string]string, obj interface{}) error {
 	val := reflect.ValueOf(obj)
-	if val.Kind() != reflect.Ptr {
+	if val.Kind() != reflect.Ptr || val.IsNil() {
 		return fmt.Errorf("obj must be a pointer to a struct, got %T", obj)
 	}
 
