@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
@@ -87,7 +88,7 @@ func setupAgentRouteTestDB(t *testing.T) {
 	require.NoError(t, os.Setenv("SQL_DSN", "local"))
 	require.NoError(t, model.InitDB())
 	model.LOG_DB = model.DB
-	require.NoError(t, model.DB.AutoMigrate(&model.User{}, &model.Token{}, &model.Ability{}))
+	require.NoError(t, model.DB.AutoMigrate(&model.User{}, &model.Token{}, &model.Channel{}, &model.Ability{}))
 
 	t.Cleanup(func() {
 		if sqlDB, err := model.DB.DB(); err == nil {
@@ -103,4 +104,81 @@ func setupAgentRouteTestDB(t *testing.T) {
 			require.NoError(t, os.Unsetenv("SQL_DSN"))
 		}
 	})
+}
+
+func TestModelDiscoveryQualifiedIDAndWithdrawal(t *testing.T) {
+	previousDB, previousLogDB, previousCache := model.DB, model.LOG_DB, common.MemoryCacheEnabled
+	common.MemoryCacheEnabled = false
+	t.Cleanup(func() { model.DB, model.LOG_DB, common.MemoryCacheEnabled = previousDB, previousLogDB, previousCache })
+	setupAgentRouteTestDB(t)
+	require.NoError(t, i18n.Init())
+	const name = "provider/model-id"
+	user := model.User{Username: "model-discovery", Group: "default", Status: common.UserStatusEnabled, Quota: 100, Setting: `{"accept_unset_model_ratio_model":true}`}
+	require.NoError(t, model.DB.Create(&user).Error)
+	token := model.Token{UserId: user.Id, Key: "modeldiscoveryfixture", Status: common.TokenStatusEnabled, ExpiredTime: -1, UnlimitedQuota: true, ModelLimitsEnabled: true, ModelLimits: name + ",gpt-4o"}
+	require.NoError(t, model.DB.Create(&token).Error)
+	channel := model.Channel{Name: "fixture", Status: common.ChannelStatusEnabled, Models: name, Group: "default"}
+	require.NoError(t, model.DB.Create(&channel).Error)
+	require.NoError(t, model.DB.Create(&model.Ability{Group: "default", Model: name, ChannelId: channel.Id, Enabled: true}).Error)
+
+	engine := gin.New()
+	SetRelayRouter(engine)
+	get := func(path, auth string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/v1/models"+path, nil)
+		switch auth {
+		case "openai":
+			req.Header.Set("Authorization", "Bearer "+token.Key)
+		case "anthropic":
+			req.Header.Set("x-api-key", token.Key)
+			req.Header.Set("anthropic-version", "2023-06-01")
+		case "gemini":
+			req.Header.Set("x-goog-api-key", token.Key)
+		}
+		engine.ServeHTTP(rec, req)
+		return rec
+	}
+	require.Equal(t, http.StatusUnauthorized, get("/"+name, "").Code)
+	for _, path := range []string{"", "/", "/" + name, "/provider%2Fmodel-id"} {
+		rec := get(path, "openai")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		require.Contains(t, rec.Body.String(), `"id":"provider/model-id"`)
+		require.NotContains(t, rec.Body.String(), "gpt-4o")
+		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	}
+	require.Contains(t, get("/"+name, "anthropic").Body.String(), `"display_name":"provider/model-id"`)
+	require.Contains(t, get("/"+name, "gemini").Body.String(), `"displayName":"provider/model-id"`)
+	require.Equal(t, http.StatusNotFound, get("/gpt-4o", "openai").Code)
+	require.NoError(t, model.DB.Model(&channel).Update("status", common.ChannelStatusManuallyDisabled).Error)
+	require.NotContains(t, get("", "openai").Body.String(), name)
+	for _, auth := range []string{"openai", "anthropic", "gemini"} {
+		rec := get("/"+name, auth)
+		require.Equal(t, http.StatusNotFound, rec.Code)
+		require.Equal(t, "false", rec.Header().Get("X-Should-Retry"))
+		require.Contains(t, rec.Body.String(), "model_not_found")
+		if auth == "anthropic" {
+			require.Contains(t, rec.Body.String(), "not_found_error")
+		}
+	}
+
+	// The same authenticated key must get a permanent miss on generation,
+	// before quota reservation, even with the old name still on its allowlist.
+	require.NoError(t, model.DB.AutoMigrate(&model.TokenProtectedChannelBan{}))
+	for _, path := range []string{"/v1/messages", "/v1/chat/completions", "/v1/responses"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"model":"provider/model-id","messages":[{"role":"user","content":"test"}],"input":"test"}`))
+		req.Header.Set("Authorization", "Bearer "+token.Key)
+		req.Header.Set("Content-Type", "application/json")
+		engine.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusNotFound, rec.Code, rec.Body.String())
+		require.Contains(t, rec.Body.String(), "model_not_found")
+		require.Equal(t, "false", rec.Header().Get("X-Should-Retry"))
+	}
+	var after model.User
+	var afterKey model.Token
+	require.NoError(t, model.DB.First(&after, user.Id).Error)
+	require.NoError(t, model.DB.First(&afterKey, token.Id).Error)
+	require.Equal(t, user.Quota, after.Quota)
+	require.Equal(t, user.UsedQuota, after.UsedQuota)
+	require.Equal(t, token.UsedQuota, afterKey.UsedQuota)
 }

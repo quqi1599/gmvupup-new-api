@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/service"
@@ -28,6 +29,44 @@ type ModelRequest struct {
 	Group          string          `json:"group,omitempty"`
 	ResponseFormat json.RawMessage `json:"response_format,omitempty"`
 	Text           json.RawMessage `json:"text,omitempty"`
+}
+
+func abortChannelLookup(c *gin.Context, err error) {
+	logger.LogError(c.Request.Context(), "initial channel lookup failed: "+err.Error())
+	abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgChannelQueryFailed), types.ErrorCodeGetChannelFailed)
+}
+
+func abortInitialRouteMiss(c *gin.Context, group, name string) {
+	groups := []string{group}
+	if group == "auto" {
+		groups = service.GetUserAutoGroup(common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+	}
+	if len(groups) > 0 && group != "" {
+		found, err := model.HasModelRouteForGroups(c.Request.Context(), groups, name)
+		if err != nil {
+			abortChannelLookup(c, err)
+			return
+		}
+		if !found {
+			logger.LogInfo(c.Request.Context(), "initial selection rejected: model_not_found")
+			AbortModelNotOffered(c)
+			return
+		}
+	}
+	if service.ResponsesSocketBinding(c) != nil {
+		capable, err := model.HasResponsesSocketChannel(groups, 0, []string{name})
+		if err != nil {
+			abortChannelLookup(c, err)
+			return
+		}
+		if !capable {
+			abortWithOpenAiMessage(c, http.StatusUpgradeRequired, "Use HTTP Responses for this model", types.ErrorCode("websocket_not_supported"))
+			return
+		}
+	}
+	service.MarkModelPerformanceNoRoute(c)
+	abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorNoAvailableChannel,
+		map[string]any{"Group": group, "Model": name}), types.ErrorCodeGetChannelFailed)
 }
 
 func Distribute() func(c *gin.Context) {
@@ -171,8 +210,7 @@ func Distribute() func(c *gin.Context) {
 					channel, selectGroup, err = service.CacheGetModelRoutingFirstSatisfiedChannel(selectionParam)
 				}
 				if err != nil {
-					message := i18n.T(c, i18n.MsgDistributorGetChannelFailed, map[string]any{"Group": usingGroup, "Model": modelRequest.Model, "Error": err.Error()})
-					abortWithOpenAiMessage(c, http.StatusServiceUnavailable, message, types.ErrorCodeModelNotFound)
+					abortChannelLookup(c, err)
 					return
 				}
 
@@ -224,29 +262,11 @@ func Distribute() func(c *gin.Context) {
 				if channel == nil {
 					channel, selectGroup, err = service.CacheGetRandomSatisfiedChannel(selectionParam)
 					if err != nil {
-						showGroup := usingGroup
-						if usingGroup == "auto" {
-							showGroup = fmt.Sprintf("auto(%s)", selectGroup)
-						}
-						message := i18n.T(c, i18n.MsgDistributorGetChannelFailed, map[string]any{"Group": showGroup, "Model": modelRequest.Model, "Error": err.Error()})
-						// 如果错误，但是渠道不为空，说明是数据库一致性问题
-						//if channel != nil {
-						//	common.SysError(fmt.Sprintf("渠道不存在：%d", channel.Id))
-						//	message = "数据库一致性已被破坏，请联系管理员"
-						//}
-						abortWithOpenAiMessage(c, http.StatusServiceUnavailable, message, types.ErrorCodeModelNotFound)
+						abortChannelLookup(c, err)
 						return
 					}
 					if channel == nil {
-						if service.ResponsesSocketBinding(c) != nil {
-							capable, lookupErr := model.HasResponsesSocketChannel(service.ResponsesSocketGroups(c), 0, []string{modelRequest.Model})
-							if lookupErr == nil && !capable {
-								abortWithOpenAiMessage(c, http.StatusUpgradeRequired, "Use HTTP Responses for this model", types.ErrorCode("websocket_not_supported"))
-								return
-							}
-						}
-						service.MarkModelPerformanceNoRoute(c)
-						abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgDistributorNoAvailableChannel, map[string]any{"Group": usingGroup, "Model": modelRequest.Model}), types.ErrorCodeModelNotFound)
+						abortInitialRouteMiss(c, usingGroup, modelRequest.Model)
 						return
 					}
 				}

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -40,10 +41,26 @@ func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
 }
 
 func GetGroupEnabledModels(group string) []string {
-	var models []string
-	// Find distinct models
-	DB.Table("abilities").Where(commonGroupCol+" = ? and enabled = ?", group, true).Distinct("model").Pluck("model", &models)
+	models, _ := EnabledModelNames(context.Background(), []string{group}, "")
 	return models
+}
+
+// EnabledModelNames uses one catalog query across authorized groups, excluding
+// stale abilities on disabled or deleted channels. A failed catalog read is
+// not evidence of an empty list. Detail lookups only fetch the requested name.
+func EnabledModelNames(ctx context.Context, groups []string, exactName string) ([]string, error) {
+	if len(groups) == 0 {
+		return nil, nil
+	}
+	var models []string
+	enabledChannels := DB.Model(&Channel{}).Select("id").Where("status = ?", common.ChannelStatusEnabled)
+	q := DB.WithContext(ctx).Model(&Ability{}).
+		Where(commonGroupCol+" IN ? AND enabled = ? AND channel_id IN (?)", groups, true, enabledChannels)
+	if exactName != "" {
+		q = q.Where("model = ?", exactName)
+	}
+	err := q.Distinct("model").Pluck("model", &models).Error
+	return models, err
 }
 
 func GetEnabledModels() []string {

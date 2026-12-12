@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/config"
@@ -210,6 +211,16 @@ func TestPricingGroupLabelsByViewer(t *testing.T) {
 	require.Empty(t, view(0))
 }
 
+// Other controller tests use the empty database helper and must not
+// inherit discovery fixtures or initialize the global translator early.
+func setupDiscoveryCatalog(t *testing.T) *gorm.DB {
+	t.Helper()
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.Create(&model.Channel{Id: 1, Status: common.ChannelStatusEnabled, Type: constant.ChannelTypeOpenAI}).Error)
+	require.NoError(t, i18n.Init())
+	return db
+}
+
 func TestListModelsIncludesTieredBillingModel(t *testing.T) {
 	withSelfUseModeDisabled(t)
 	withTieredBillingConfig(t, map[string]string{
@@ -221,7 +232,7 @@ func TestListModelsIncludesTieredBillingModel(t *testing.T) {
 		"zz-tiered-empty-expr-model": "   ",
 	})
 
-	db := setupModelListControllerTestDB(t)
+	db := setupDiscoveryCatalog(t)
 	require.NoError(t, db.Create(&model.User{
 		Id:       1001,
 		Username: "model-list-user",
@@ -248,6 +259,20 @@ func TestListModelsIncludesTieredBillingModel(t *testing.T) {
 	require.NotContains(t, ids, "zz-tiered-empty-expr-model")
 	require.NotContains(t, ids, "zz-tiered-missing-expr-model")
 	require.NotContains(t, ids, "zz-unpriced-model")
+
+	for _, name := range []string{"zz-tiered-visible-model", "zz-unpriced-model"} {
+		detail := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(detail)
+		c.Request = httptest.NewRequest(http.MethodGet, "/v1/models/"+name, nil)
+		c.Set("id", 1001)
+		c.Params = gin.Params{{Key: "model", Value: "/" + name}}
+		RetrieveModel(c, constant.ChannelTypeOpenAI)
+		if _, visible := ids[name]; visible {
+			require.Equal(t, http.StatusOK, detail.Code)
+		} else {
+			require.Equal(t, http.StatusNotFound, detail.Code)
+		}
+	}
 
 	pricingByName := pricingByModelName(model.GetPricing())
 	visiblePricing, ok := pricingByName["zz-tiered-visible-model"]
@@ -277,7 +302,7 @@ func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
 		"zz-token-tiered-empty-expr-model": "",
 	})
 
-	db := setupModelListControllerTestDB(t)
+	db := setupDiscoveryCatalog(t)
 	user := model.User{Username: "tiered-list-user", Group: "default", Status: common.UserStatusEnabled}
 	require.NoError(t, db.Create(&user).Error)
 	require.NoError(t, db.Create(&[]model.Ability{
@@ -309,7 +334,7 @@ func TestListModelsTokenLimitIncludesTieredBillingModel(t *testing.T) {
 }
 
 func TestListModelsTokenLimitOnlyIncludesEnabledModels(t *testing.T) {
-	db := setupModelListControllerTestDB(t)
+	db := setupDiscoveryCatalog(t)
 	original := operation_setting.SelfUseModeEnabled
 	operation_setting.SelfUseModeEnabled = true
 	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = original })
@@ -384,6 +409,25 @@ func TestListModelsTokenLimitOnlyIncludesEnabledModels(t *testing.T) {
 			ListModels(ctx, tc.modelType)
 
 			require.Equal(t, http.StatusOK, recorder.Code)
+			if tc.group == "auto" {
+				for _, name := range []string{"agent-only-fixture", "private-only-fixture"} {
+					detail := httptest.NewRecorder()
+					c, _ := gin.CreateTestContext(detail)
+					c.Request = httptest.NewRequest(http.MethodGet, "/v1/models/"+name, nil)
+					c.Set("id", user.Id)
+					common.SetContextKey(c, constant.ContextKeyUserGroup, user.Group)
+					common.SetContextKey(c, constant.ContextKeyUsingGroup, tc.group)
+					common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, true)
+					common.SetContextKey(c, constant.ContextKeyTokenModelLimit, tc.allowlist)
+					c.Params = gin.Params{{Key: "model", Value: "/" + name}}
+					RetrieveModel(c, tc.modelType)
+					if name == "agent-only-fixture" {
+						require.Equal(t, http.StatusOK, detail.Code)
+					} else {
+						require.Equal(t, http.StatusNotFound, detail.Code)
+					}
+				}
+			}
 			switch tc.modelType {
 			case constant.ChannelTypeGemini:
 				var reply struct {
@@ -416,5 +460,122 @@ func TestListModelsTokenLimitOnlyIncludesEnabledModels(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRetrieveModelUsesListVisibility(t *testing.T) {
+	db := setupDiscoveryCatalog(t)
+	previous := operation_setting.SelfUseModeEnabled
+	operation_setting.SelfUseModeEnabled = true
+	t.Cleanup(func() { operation_setting.SelfUseModeEnabled = previous })
+	user := model.User{Username: "discovery-user", Group: "default", Status: common.UserStatusEnabled}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&model.Channel{Id: 2, Status: common.ChannelStatusManuallyDisabled}).Error)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{Group: "default", Model: "gpt-4o", ChannelId: 1, Enabled: false},
+		{Group: "agent", Model: "gpt-4o", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "new-model", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: " ", ChannelId: 1, Enabled: true},
+		{Group: "default", Model: "gpt-4o-mini", ChannelId: 2, Enabled: true},
+		{Group: "default", Model: "gpt-4", ChannelId: 3, Enabled: true},
+	}).Error)
+	for _, tc := range []struct {
+		name, id, group string
+		limit           map[string]bool
+		format          int
+		visible         bool
+	}{
+		{"blank id", " ", "", nil, constant.ChannelTypeOpenAI, false},
+		{"static disabled", "gpt-4o", "", nil, constant.ChannelTypeOpenAI, false},
+		{"allowlist does not grant withdrawn", "gpt-4o", "", map[string]bool{"gpt-4o": true}, constant.ChannelTypeAnthropic, false},
+		{"disabled channel", "gpt-4o-mini", "", nil, constant.ChannelTypeOpenAI, false},
+		{"missing channel", "gpt-4", "", nil, constant.ChannelTypeOpenAI, false},
+		{"other group", "gpt-4o", "agent", nil, constant.ChannelTypeOpenAI, true},
+		{"denied by token", "gpt-4o", "agent", map[string]bool{"new-model": true}, constant.ChannelTypeOpenAI, false},
+		{"custom", "new-model", "", nil, constant.ChannelTypeOpenAI, true},
+		{"custom anthropic", "new-model", "", map[string]bool{"new-model": true}, constant.ChannelTypeAnthropic, true},
+		{"custom gemini", "new-model", "", nil, constant.ChannelTypeGemini, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			get := func(detail bool) *httptest.ResponseRecorder {
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+				c.Set("id", user.Id)
+				if tc.format == constant.ChannelTypeAnthropic {
+					c.Request.Header.Set("x-api-key", "fixture")
+					c.Request.Header.Set("anthropic-version", "2023-06-01")
+				}
+				common.SetContextKey(c, constant.ContextKeyTokenGroup, tc.group)
+				if tc.limit != nil {
+					common.SetContextKey(c, constant.ContextKeyTokenModelLimitEnabled, true)
+					common.SetContextKey(c, constant.ContextKeyTokenModelLimit, tc.limit)
+				}
+				if detail {
+					c.Request.URL.Path += "/" + tc.id
+					c.Params = gin.Params{{Key: "model", Value: "/" + tc.id}}
+					RetrieveModel(c, tc.format)
+				} else {
+					ListModels(c, tc.format)
+				}
+				return rec
+			}
+			var list struct {
+				Data   []map[string]any `json:"data"`
+				Models []map[string]any `json:"models"`
+			}
+			rec := get(false)
+			require.Equal(t, http.StatusOK, rec.Code)
+			require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &list))
+			var found map[string]any
+			for _, item := range append(list.Data, list.Models...) {
+				if item["id"] == tc.id || item["name"] == tc.id {
+					found = item
+				}
+			}
+			require.Equal(t, tc.visible, found != nil)
+			rec = get(true)
+			var body map[string]any
+			require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &body))
+			if tc.visible {
+				require.Equal(t, http.StatusOK, rec.Code)
+				require.Equal(t, found, body)
+				return
+			}
+			require.Equal(t, http.StatusNotFound, rec.Code)
+			require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+			require.Equal(t, "false", rec.Header().Get("X-Should-Retry"))
+			require.Equal(t, "model_not_found", body["error"].(map[string]any)["code"])
+			if tc.format == constant.ChannelTypeAnthropic {
+				require.Equal(t, "error", body["type"])
+				require.Equal(t, "not_found_error", body["error"].(map[string]any)["type"])
+			} else {
+				require.Equal(t, "model", body["error"].(map[string]any)["param"])
+			}
+		})
+	}
+}
+
+func TestModelDiscoveryDoesNotMaskDatabaseErrorsAsMissing(t *testing.T) {
+	db := setupDiscoveryCatalog(t)
+	require.NoError(t, db.Migrator().DropTable(&model.Ability{}))
+	for _, detail := range []bool{false, true} {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+		c.Set("id", 1)
+		common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+		common.SetContextKey(c, constant.ContextKeyUserSetting, dto.UserSetting{})
+		if detail {
+			c.Request.URL.Path += "/gpt-4o"
+			c.Params = gin.Params{{Key: "model", Value: "/gpt-4o"}}
+			RetrieveModel(c, constant.ChannelTypeOpenAI)
+		} else {
+			ListModels(c, constant.ChannelTypeOpenAI)
+		}
+		require.GreaterOrEqual(t, rec.Code, 500)
+		require.NotContains(t, rec.Body.String(), "model_not_found")
+		require.NotContains(t, rec.Body.String(), "abilities")
+		require.Empty(t, rec.Header().Get("X-Should-Retry"))
 	}
 }

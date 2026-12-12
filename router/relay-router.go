@@ -26,25 +26,23 @@ func SetRelayRouter(router *gin.Engine) {
 	modelsRouter.Use(middleware.RouteTag("relay"))
 	modelsRouter.Use(middleware.TokenAuth())
 	{
-		modelsRouter.GET("", func(c *gin.Context) {
+		discover := func(c *gin.Context) {
+			format := constant.ChannelTypeOpenAI
 			switch {
 			case c.GetHeader("x-api-key") != "" && c.GetHeader("anthropic-version") != "":
-				controller.ListModels(c, constant.ChannelTypeAnthropic)
-			case c.GetHeader("x-goog-api-key") != "" || c.Query("key") != "": // 单独的适配
-				controller.ListModels(c, constant.ChannelTypeGemini)
-			default:
-				controller.ListModels(c, constant.ChannelTypeOpenAI)
+				format = constant.ChannelTypeAnthropic
+			case c.GetHeader("x-goog-api-key") != "" || c.Query("key") != "":
+				format = constant.ChannelTypeGemini
 			}
-		})
-
-		modelsRouter.GET("/:model", func(c *gin.Context) {
-			switch {
-			case c.GetHeader("x-api-key") != "" && c.GetHeader("anthropic-version") != "":
-				controller.RetrieveModel(c, constant.ChannelTypeAnthropic)
-			default:
-				controller.RetrieveModel(c, constant.ChannelTypeOpenAI)
+			if name := c.Param("model"); name == "" || name == "/" {
+				controller.ListModels(c, format)
+				return
 			}
-		})
+			controller.RetrieveModel(c, format)
+		}
+		modelsRouter.GET("", discover)
+		// Provider-qualified model IDs can contain slashes.
+		modelsRouter.GET("/*model", discover)
 	}
 
 	geminiRouter := router.Group("/v1beta/models")

@@ -1,13 +1,15 @@
 package controller
 
 import (
-	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relay/channel/ai360"
@@ -111,88 +113,113 @@ func init() {
 	})
 }
 
-func enabledModelNamesForRequest(c *gin.Context) ([]string, error) {
-	userGroup, err := model.GetUserGroup(c.GetInt("id"), false)
+func enabledModelNamesForRequest(c *gin.Context, exactName string) ([]string, error) {
+	// Reuse the same authenticated user snapshot as the relay.
+	userGroup, ok := common.GetContextKeyType[string](c, constant.ContextKeyUserGroup)
+	if !ok {
+		var err error
+		userGroup, err = model.GetUserGroup(c.GetInt("id"), false)
+		if err != nil {
+			return nil, err
+		}
+	}
+	usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+	if usingGroup == "" {
+		usingGroup = common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
+		if usingGroup == "" {
+			usingGroup = userGroup
+		}
+	}
+	groups := []string{usingGroup}
+	if usingGroup == "auto" {
+		groups = service.GetUserAutoGroup(userGroup)
+	}
+	return model.EnabledModelNames(c.Request.Context(), groups, exactName)
+}
+
+// The static provider catalog only supplies display metadata. Both discovery
+// endpoints require a live group mapping, token access and billing visibility.
+func visibleModelsForRequest(c *gin.Context, exactName string) ([]dto.OpenAIModels, error) {
+	acceptUnset := operation_setting.SelfUseModeEnabled
+	if userID := c.GetInt("id"); !acceptUnset && userID > 0 {
+		settings, ok := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting)
+		if !ok {
+			var err error
+			settings, err = model.GetUserSetting(userID, false)
+			if err != nil {
+				return nil, err
+			}
+		}
+		acceptUnset = settings.AcceptUnsetRatioModel
+	}
+	names, err := enabledModelNamesForRequest(c, exactName)
 	if err != nil {
 		return nil, err
 	}
-	tokenGroup := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
-	switch tokenGroup {
-	case "":
-		return model.GetGroupEnabledModels(userGroup), nil
-	case "auto":
-		var models []string
-		for _, group := range service.GetUserAutoGroup(userGroup) {
-			for _, name := range model.GetGroupEnabledModels(group) {
-				if !common.StringsContains(models, name) {
-					models = append(models, name)
-				}
+	limited := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
+	limits, _ := common.GetContextKeyType[map[string]bool](c, constant.ContextKeyTokenModelLimit)
+	visible := make([]dto.OpenAIModels, 0)
+	for _, name := range names {
+		if strings.TrimSpace(name) == "" || (exactName != "" && name != exactName) {
+			continue
+		}
+		if limited {
+			if _, allowed := limits[ratio_setting.FormatMatchingModelName(name)]; !allowed {
+				continue
 			}
 		}
-		return models, nil
+		if !acceptUnset && !helper.HasModelBillingConfig(name) {
+			continue
+		}
+		info, ok := openAIModelsMap[name]
+		if !ok {
+			info = dto.OpenAIModels{Id: name, Object: "model", Created: 1626777600, OwnedBy: "custom"}
+		}
+		info.SupportedEndpointTypes = model.GetModelSupportEndpointTypes(name)
+		visible = append(visible, info)
+	}
+	return visible, nil
+}
+
+func anthropicModel(info dto.OpenAIModels) dto.AnthropicModel {
+	return dto.AnthropicModel{
+		ID:          info.Id,
+		CreatedAt:   time.Unix(int64(info.Created), 0).UTC().Format(time.RFC3339),
+		DisplayName: info.Id,
+		Type:        "model",
+	}
+}
+
+func modelDiscoveryUnavailable(c *gin.Context, modelType int) {
+	message := i18n.T(c, i18n.MsgDatabaseError)
+	switch modelType {
+	case constant.ChannelTypeAnthropic:
+		c.JSON(http.StatusInternalServerError, gin.H{"type": "error", "error": types.ClaudeError{
+			Type: "api_error", Message: message, Code: types.ErrorCodeQueryDataError,
+		}})
+	case constant.ChannelTypeGemini:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": gin.H{
+			"code": http.StatusInternalServerError, "status": "INTERNAL", "message": message,
+		}})
 	default:
-		return model.GetGroupEnabledModels(tokenGroup), nil
+		c.JSON(http.StatusInternalServerError, gin.H{"error": types.OpenAIError{
+			Type: "server_error", Message: message, Code: types.ErrorCodeQueryDataError,
+		}})
 	}
 }
 
 func ListModels(c *gin.Context, modelType int) {
-	userOpenAiModels := make([]dto.OpenAIModels, 0)
-
-	acceptUnsetRatioModel := operation_setting.SelfUseModeEnabled
-	if !acceptUnsetRatioModel {
-		userId := c.GetInt("id")
-		if userId > 0 {
-			userSettings, _ := model.GetUserSetting(userId, false)
-			if userSettings.AcceptUnsetRatioModel {
-				acceptUnsetRatioModel = true
-			}
-		}
-	}
-
-	models, err := enabledModelNamesForRequest(c)
+	c.Header("Cache-Control", "no-store")
+	userOpenAiModels, err := visibleModelsForRequest(c, "")
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": "get user group failed",
-		})
+		modelDiscoveryUnavailable(c, modelType)
 		return
 	}
-	modelLimitEnabled := common.GetContextKeyBool(c, constant.ContextKeyTokenModelLimitEnabled)
-	limit, _ := common.GetContextKey(c, constant.ContextKeyTokenModelLimit)
-	tokenModelLimit, _ := limit.(map[string]bool)
-	for _, modelName := range models {
-		if modelLimitEnabled {
-			if _, allowed := tokenModelLimit[ratio_setting.FormatMatchingModelName(modelName)]; !allowed {
-				continue
-			}
-		}
-		if !acceptUnsetRatioModel && !helper.HasModelBillingConfig(modelName) {
-			continue
-		}
-		if oaiModel, ok := openAIModelsMap[modelName]; ok {
-			oaiModel.SupportedEndpointTypes = model.GetModelSupportEndpointTypes(modelName)
-			userOpenAiModels = append(userOpenAiModels, oaiModel)
-		} else {
-			userOpenAiModels = append(userOpenAiModels, dto.OpenAIModels{
-				Id:                     modelName,
-				Object:                 "model",
-				Created:                1626777600,
-				OwnedBy:                "custom",
-				SupportedEndpointTypes: model.GetModelSupportEndpointTypes(modelName),
-			})
-		}
-	}
-
 	switch modelType {
 	case constant.ChannelTypeAnthropic:
 		useranthropicModels := make([]dto.AnthropicModel, len(userOpenAiModels))
-		for i, model := range userOpenAiModels {
-			useranthropicModels[i] = dto.AnthropicModel{
-				ID:          model.Id,
-				CreatedAt:   time.Unix(int64(model.Created), 0).UTC().Format(time.RFC3339),
-				DisplayName: model.Id,
-				Type:        "model",
-			}
+		for i, info := range userOpenAiModels {
+			useranthropicModels[i] = anthropicModel(info)
 		}
 		var firstID, lastID *string
 		if len(useranthropicModels) > 0 {
@@ -248,28 +275,28 @@ func EnabledListModels(c *gin.Context) {
 }
 
 func RetrieveModel(c *gin.Context, modelType int) {
-	modelId := c.Param("model")
-	if aiModel, ok := openAIModelsMap[modelId]; ok {
-		switch modelType {
-		case constant.ChannelTypeAnthropic:
-			c.JSON(200, dto.AnthropicModel{
-				ID:          aiModel.Id,
-				CreatedAt:   time.Unix(int64(aiModel.Created), 0).UTC().Format(time.RFC3339),
-				DisplayName: aiModel.Id,
-				Type:        "model",
-			})
-		default:
-			c.JSON(200, aiModel)
-		}
-	} else {
-		openAIError := types.OpenAIError{
-			Message: fmt.Sprintf("The model '%s' does not exist", modelId),
-			Type:    "invalid_request_error",
-			Param:   "model",
-			Code:    "model_not_found",
-		}
-		c.JSON(200, gin.H{
-			"error": openAIError,
-		})
+	c.Header("Cache-Control", "no-store")
+	name := strings.TrimPrefix(c.Param("model"), "/")
+	if strings.TrimSpace(name) == "" {
+		middleware.AbortModelNotOffered(c)
+		return
+	}
+	visible, err := visibleModelsForRequest(c, name)
+	if err != nil {
+		modelDiscoveryUnavailable(c, modelType)
+		return
+	}
+	if len(visible) == 0 {
+		middleware.AbortModelNotOffered(c)
+		return
+	}
+	info := visible[0]
+	switch modelType {
+	case constant.ChannelTypeAnthropic:
+		c.JSON(http.StatusOK, anthropicModel(info))
+	case constant.ChannelTypeGemini:
+		c.JSON(http.StatusOK, dto.GeminiModel{Name: info.Id, DisplayName: info.Id})
+	default:
+		c.JSON(http.StatusOK, info)
 	}
 }

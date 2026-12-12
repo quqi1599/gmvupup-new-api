@@ -282,7 +282,14 @@ func cacheGetRandomSatisfiedChannelOnce(param *RetryParam) (*model.Channel, stri
 			priorityRetry := max(groupRetry-affinityRetryOffset, 0)
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			channel, _ = selectChannelForRetry(param, autoGroup, priorityRetry, excludedChannelIds)
+			// A later group can still serve the request. If none can, preserve
+			// lookup failures instead of reporting a definitive catalog miss.
+			candidate, lookupErr := selectChannelForRetry(param, autoGroup, priorityRetry, excludedChannelIds)
+			if lookupErr != nil {
+				err = lookupErr
+				candidate = nil
+			}
+			channel = candidate
 			if channel == nil {
 				// Current group has no available channel for this model, try next group
 				// 当前分组没有该模型的可用渠道，尝试下一个分组
@@ -297,6 +304,7 @@ func cacheGetRandomSatisfiedChannelOnce(param *RetryParam) (*model.Channel, stri
 				param.Ctx.Set(ginKeyChannelAffinityRetryOffset, 0)
 				continue
 			}
+			err = nil
 			common.SetContextKey(param.Ctx, constant.ContextKeyAutoGroup, autoGroup)
 			selectGroup = autoGroup
 			logger.LogDebug(param.Ctx, "Auto selected group: %s", autoGroup)
