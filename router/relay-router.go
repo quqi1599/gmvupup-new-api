@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/relay"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -17,6 +18,10 @@ func SetRelayRouter(router *gin.Engine) {
 	router.Use(middleware.DecompressRequestMiddleware())
 	router.Use(middleware.BodyStorageCleanup()) // 清理请求体存储
 	router.Use(middleware.StatsMiddleware())
+	imageDownload := router.Group("", middleware.RouteTag("relay"), middleware.GlobalAPIRateLimit())
+	imageDownload.GET(service.AGTokenImageDownloadRoute, service.ServeAGTokenImageDownload)
+	imageDownload.HEAD(service.AGTokenImageDownloadRoute, service.ServeAGTokenImageDownload)
+
 	// https://platform.openai.com/docs/api-reference/introduction
 	modelsRouter := router.Group("/v1/models")
 	modelsRouter.Use(middleware.RouteTag("relay"))

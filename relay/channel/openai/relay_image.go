@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,12 +43,48 @@ func OpenaiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 
 	info.UpdateImageCount(openaiImageResponseCount(responseBody))
 
-	// 写入新的 response body
-	service.IOCopyBytesGracefully(c, resp, responseBody)
+	// The customer link may be different from the URL used for upstream accounting.
+	service.IOCopyBytesGracefully(c, resp, rewriteAGTokenImageURLs(info, responseBody))
 
 	normalizeOpenAIUsage(&usageResp.Usage)
 	applyUsagePostProcessing(info, &usageResp.Usage, responseBody)
 	return &usageResp.Usage, nil
+}
+
+func isAGTokenNanoBananaImageRoute(info *relaycommon.RelayInfo) bool {
+	return info != nil && info.ChannelMeta != nil &&
+		info.GetChannelID() == 2 &&
+		info.GetUpstreamModelName() == "gemini-nano-banana-2.1" &&
+		strings.TrimRight(info.ChannelBaseUrl, "/") == "https://agtoken.vip"
+}
+
+func rewriteAGTokenImageURLs(info *relaycommon.RelayInfo, body []byte) []byte {
+	if !isAGTokenNanoBananaImageRoute(info) {
+		return body
+	}
+	data := ojson.GetBytesNoCopy(body, "data")
+	if data.IsObject() {
+		return rewriteAGTokenImageURL(body, "data.url", data.Get("url"))
+	}
+	for index, image := range data.Array() {
+		body = rewriteAGTokenImageURL(body, "data."+strconv.Itoa(index)+".url", image.Get("url"))
+	}
+	return body
+}
+
+func rewriteAGTokenImageURL(body []byte, path string, value ojson.Result) []byte {
+	if value.Type != ojson.String {
+		return body
+	}
+	downloadURL := service.AGTokenImageDownloadURL(value.String())
+	if downloadURL == "" {
+		return body
+	}
+	rewritten, err := ojson.SetBytes(body, path, downloadURL)
+	if err != nil {
+		return body
+	}
+	return rewritten
 }
 
 // openaiImageResponseCount counts billable images in an OpenAI-format image
@@ -162,6 +199,10 @@ func OpenaiImageStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp 
 			if chunk.Type == "image_generation.completed" || chunk.Type == "image_edit.completed" {
 				completedImages++
 			}
+		}
+		if isAGTokenNanoBananaImageRoute(info) {
+			raw = rewriteAGTokenImageURL(raw, "url", ojson.GetBytesNoCopy(raw, "url"))
+			raw = rewriteAGTokenImageURLs(info, raw)
 		}
 		if err := writeOpenaiImageStreamChunk(c, raw); err != nil {
 			sr.Stop(err)
@@ -299,6 +340,7 @@ func openaiImageJSONAsStreamHandler(c *gin.Context, info *relaycommon.RelayInfo,
 		}
 	}
 
+	responseBody = rewriteAGTokenImageURLs(info, responseBody)
 	// ojson.Result.Array returns the element list for an array and a single
 	// element for an object-shaped data. The results share memory with
 	// responseBody, which stays unchanged here, so the fields are forwarded

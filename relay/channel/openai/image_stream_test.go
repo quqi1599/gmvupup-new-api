@@ -10,11 +10,14 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/MoeForge/moego/ojson"
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,6 +40,33 @@ func newImageTestContext(t *testing.T, body, contentType string, isStream bool) 
 		IsStream:    isStream,
 	}
 	return c, recorder, resp, info
+}
+
+func TestAGTokenImageResponseUsesGatewayDownloadOnlyForChannelTwo(t *testing.T) {
+	previousAddress, previousSecret := system_setting.ServerAddress, common.CryptoSecret
+	system_setting.ServerAddress = "https://gateway.example"
+	common.CryptoSecret = "test-secret-for-the-image-download-capability"
+	t.Cleanup(func() { system_setting.ServerAddress, common.CryptoSecret = previousAddress, previousSecret })
+
+	const upstream = "https://img.agtoken.online/generated/a.jpeg?key=stub"
+	const raw = `{"data":[{"url":"` + upstream + `","b64_json":"inline"},{"url":"https://other.example/b.png"}],"usage":{"total_tokens":7}}`
+	for _, channel := range []int{1, 2} {
+		ctx, recorder, response, info := newImageTestContext(t, raw, "application/json", false)
+		info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: channel, ChannelBaseUrl: "https://agtoken.vip", UpstreamModelName: "gemini-nano-banana-2.1"}
+		usage, apiErr := OpenaiImageHandler(ctx, info, response)
+		require.Nil(t, apiErr)
+		require.Equal(t, 7, usage.TotalTokens)
+		body := recorder.Body.String()
+		if channel == 1 {
+			require.Equal(t, raw, body)
+			continue
+		}
+		assert.True(t, strings.HasPrefix(ojson.Get(body, "data.0.url").String(), "https://gateway.example/v1/images/download/"))
+		assert.NotContains(t, body, upstream)
+		assert.Equal(t, "inline", ojson.Get(body, "data.0.b64_json").String())
+		assert.Equal(t, "https://other.example/b.png", ojson.Get(body, "data.1.url").String())
+		assert.EqualValues(t, 7, ojson.Get(body, "usage.total_tokens").Int())
+	}
 }
 
 func TestImageExpressionUsesCompletedCountAndProtectsAbortedStreams(t *testing.T) {
