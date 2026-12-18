@@ -88,6 +88,7 @@ export function usePricingData(enabled = true) {
     usableGroup: data?.usable_group ?? {},
     endpointMap: { ...data?.supported_endpoint, ...MODEL_API_ENDPOINTS },
     autoGroups: data?.auto_groups ?? [],
+    modelOrder: data?.model_order,
     isLoading: isLoading || statusQuery.isLoading,
     error: error || statusQuery.error,
     refetch: () => Promise.all([refetchPricing(), statusQuery.refetch()]),

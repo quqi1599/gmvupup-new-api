@@ -68,8 +68,9 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 import { DEFAULT_TOKEN_UNIT } from '../constants'
 import { useBillingTime } from '../hooks/use-billing-time'
 import { usePricingData } from '../hooks/use-pricing-data'
-import type { ParsedTaskTier } from '../lib/billing-expr'
+import type { ParsedTaskTier, ParsedTier } from '../lib/billing-expr'
 import { formatBillingCondition } from '../lib/billing-expression/condition-display'
+import { getTierCachePricingMode } from '../lib/cache-pricing'
 import {
   formatTaskUsageUnitPrice,
   getDynamicPriceEntries,
@@ -87,7 +88,11 @@ import {
   getConfiguredGroupRatio,
   isTokenBasedModel,
 } from '../lib/model-helpers'
-import { withPluginPricing } from '../lib/plugin-pricing'
+import {
+  withBasePricing,
+  withOrdinaryPricing,
+  withPluginPricing,
+} from '../lib/plugin-pricing'
 import { formatFixedPrice, formatGroupPrice } from '../lib/price'
 import {
   evaluateTaskUsageExamples,
@@ -104,6 +109,7 @@ import {
   pricingDisplayFallbackKey,
 } from '../lib/task-price-display'
 import type {
+  BillingPluginVariant,
   ModelCapability,
   PriceType,
   PricingModel,
@@ -969,10 +975,19 @@ function getDynamicPriceFields(
   tiers: DynamicPricingTier[],
   options: DynamicPriceOptions
 ) {
+  const cachePricingMode = getTierCachePricingMode(
+    tiers.filter((tier): tier is ParsedTier => !('unitPrices' in tier)),
+    options.modelName
+  )
   return [
     ...new Map(
       tiers
-        .flatMap((tier) => getDynamicPriceEntries(tier, options))
+        .flatMap((tier) =>
+          getDynamicPriceEntries(tier, {
+            ...options,
+            cachePricingMode,
+          })
+        )
         .map((entry) => [entry.field, entry])
     ).values(),
   ]
@@ -1010,57 +1025,32 @@ type GroupPricingSectionProps = {
   showRechargePrice?: boolean
 }
 
+// Plugin keys cannot start with an underscore, so this tab value is free.
+const ORDINARY_PRICING_TAB = '__model__'
+
 function GroupPricingSection(props: GroupPricingSectionProps) {
   const { t } = useTranslation()
-  const videoPriceOptions = {
-    tokenUnit: props.tokenUnit,
-    showRechargePrice: props.showRechargePrice,
-    priceRate: props.priceRate,
-    usdExchangeRate: props.usdExchangeRate,
-  }
-  if (getVideoSecondPricing(props.model, videoPriceOptions)) {
-    const groups = getAvailableGroups(props.model, props.usableGroup || {})
-    return (
-      <section>
-        <SectionTitle>{t('Pricing by Group')}</SectionTitle>
-        <div className='grid gap-4 sm:grid-cols-2'>
-          {groups.map((group) => {
-            const pricing = getVideoSecondPricing(props.model, {
-              ...videoPriceOptions,
-              groupRatioMultiplier: getConfiguredGroupRatio(
-                props.groupRatio,
-                group
-              ),
-            })
-            return (
-              pricing && (
-                <div
-                  key={group}
-                  className='min-w-0 space-y-3 rounded-lg border p-3'
-                >
-                  <h3 className='text-sm font-medium'>{group}</h3>
-                  <VideoResolutionPrices {...pricing} />
-                </div>
-              )
-            )
-          })}
-        </div>
-        <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
-      </section>
-    )
-  }
   const variants = props.model.billing_plugin_variants
   if (!variants?.length) {
     return <ProviderGroupPricingSection {...props} />
   }
+  const ordinary = props.model.ordinary_pricing
   return (
     <section>
       <SectionTitle>{t('Pricing by Group')}</SectionTitle>
-      <Tabs key={props.model.model_name} defaultValue={variants[0].plugin_key}>
+      <Tabs
+        key={props.model.model_name}
+        defaultValue={ordinary ? ORDINARY_PRICING_TAB : variants[0].plugin_key}
+      >
         <TabsList
           aria-label={t('Provider')}
           className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'
         >
+          {ordinary && (
+            <TabsTrigger value={ORDINARY_PRICING_TAB}>
+              {t('Default price')}
+            </TabsTrigger>
+          )}
           {variants.map((variant) => (
             <TabsTrigger
               key={variant.plugin_key}
@@ -1081,12 +1071,22 @@ function GroupPricingSection(props: GroupPricingSectionProps) {
             </TabsTrigger>
           ))}
         </TabsList>
+        {ordinary && (
+          <TabsContent value={ORDINARY_PRICING_TAB}>
+            <ProviderGroupPricingSection
+              {...props}
+              model={withOrdinaryPricing(props.model)}
+              hideTitle
+            />
+          </TabsContent>
+        )}
         {variants.map((variant) => (
           <TabsContent key={variant.plugin_key} value={variant.plugin_key}>
             {variant.billing_expr || variant.billing_mode === 'ratio' ? (
               <ProviderGroupPricingSection
                 {...props}
                 model={withPluginPricing(props.model, variant)}
+                variant={variant}
                 hideTitle
               />
             ) : (
@@ -1102,7 +1102,10 @@ function GroupPricingSection(props: GroupPricingSectionProps) {
 }
 
 function ProviderGroupPricingSection(
-  props: GroupPricingSectionProps & { hideTitle?: boolean }
+  props: GroupPricingSectionProps & {
+    hideTitle?: boolean
+    variant?: BillingPluginVariant
+  }
 ) {
   const { t, i18n } = useTranslation()
   const showRechargePrice = props.showRechargePrice ?? false
@@ -1150,6 +1153,50 @@ function ProviderGroupPricingSection(
             'This model is not available in any group, or no group pricing information is configured.'
           )}
         </p>
+      </section>
+    )
+  }
+
+  // The per-second estimator needs the provider key that withPluginPricing
+  // strips from the flattened model. Keep just the selected provider here.
+  const videoModel = props.variant
+    ? { ...props.model, billing_plugin_variants: [props.variant] }
+    : props.model
+  const videoPriceOptions = {
+    tokenUnit: props.tokenUnit,
+    showRechargePrice: props.showRechargePrice,
+    priceRate: props.priceRate,
+    usdExchangeRate: props.usdExchangeRate,
+  }
+  if (getVideoSecondPricing(videoModel, videoPriceOptions)) {
+    return (
+      <section>
+        {!props.hideTitle && (
+          <SectionTitle>{t('Pricing by Group')}</SectionTitle>
+        )}
+        <div className='grid gap-4 sm:grid-cols-2'>
+          {availableGroups.map((group) => {
+            const pricing = getVideoSecondPricing(videoModel, {
+              ...videoPriceOptions,
+              groupRatioMultiplier: getConfiguredGroupRatio(
+                props.groupRatio,
+                group
+              ),
+            })
+            return (
+              pricing && (
+                <div
+                  key={group}
+                  className='min-w-0 space-y-3 rounded-lg border p-3'
+                >
+                  <h3 className='text-sm font-medium'>{group}</h3>
+                  <VideoResolutionPrices {...pricing} />
+                </div>
+              )
+            )
+          })}
+        </div>
+        <AutoGroupChain model={props.model} autoGroups={props.autoGroups} />
       </section>
     )
   }
@@ -1208,6 +1255,7 @@ function ProviderGroupPricingSection(
       props.model.billing_usage_examples
     )
     const priceFields = getDynamicPriceFields(dynamicTiers, {
+      modelName: props.model.model_name,
       tokenUnit: props.tokenUnit,
       showRechargePrice,
       priceRate: props.priceRate,
@@ -1221,6 +1269,7 @@ function ProviderGroupPricingSection(
         return [
           group,
           getDynamicFormattedPricesByTier(dynamicTiers, {
+            modelName: props.model.model_name,
             tokenUnit: props.tokenUnit,
             showRechargePrice,
             priceRate: props.priceRate,
@@ -1521,7 +1570,10 @@ export interface ModelDetailsContentProps {
 export function ModelDetailsContent(props: ModelDetailsContentProps) {
   const { t } = useTranslation()
   const showRechargePrice = props.showRechargePrice ?? false
-  const videoPricing = getVideoSecondPricing(props.model, {
+  // The group pricing tabs list a model-level base price beside the plugin
+  // prices.
+  const baseModel = useMemo(() => withBasePricing(props.model), [props.model])
+  const videoPricing = getVideoSecondPricing(baseModel, {
     tokenUnit: props.tokenUnit,
     showRechargePrice,
     priceRate: props.priceRate,
@@ -1530,16 +1582,15 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
   })
 
   const isDynamic =
-    props.model.billing_mode === 'tiered_expr' &&
-    Boolean(props.model.billing_expr)
+    baseModel.billing_mode === 'tiered_expr' && Boolean(baseModel.billing_expr)
 
-  const simpleTaskPricing = hasSimpleTaskPricing(props.model)
+  const simpleTaskPricing = hasSimpleTaskPricing(baseModel)
   const taskTiers = getTaskPricingDisplayTiers(
-    props.model.billing_expr,
-    props.model.billing_usage_schema
+    baseModel.billing_expr,
+    baseModel.billing_usage_schema
   )
   const showBasePrices =
-    !props.model.billing_usage_schema ||
+    !baseModel.billing_usage_schema ||
     simpleTaskPricing ||
     taskTiers.length === 0
 
@@ -1572,7 +1623,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
             {videoPricing && <VideoResolutionPrices {...videoPricing} />}
             {!videoPricing && showBasePrices && (
               <PriceSection
-                model={props.model}
+                model={baseModel}
                 priceRate={props.priceRate}
                 usdExchangeRate={props.usdExchangeRate}
                 tokenUnit={props.tokenUnit}
@@ -1581,8 +1632,9 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
             )}
             {!videoPricing && isDynamic && !simpleTaskPricing && (
               <DynamicPricingBreakdown
-                billingExpr={props.model.billing_expr}
-                usageSchema={props.model.billing_usage_schema}
+                modelName={baseModel.model_name}
+                billingExpr={baseModel.billing_expr}
+                usageSchema={baseModel.billing_usage_schema}
                 taskPriceOptions={{
                   showRechargePrice,
                   priceRate: props.priceRate,

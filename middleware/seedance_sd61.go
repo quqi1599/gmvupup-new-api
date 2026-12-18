@@ -97,6 +97,26 @@ func supportsCCGSeedanceSD61(c *gin.Context) bool {
 			}
 		}
 	}
+	// Match Doubao's OpenAI video decoder. A single frame is used only
+	// when no native content, image list or explicit metadata media wins.
+	if c.Request.URL.Path == "/v1/videos" {
+		_, nativeContent := body["content"].([]any)
+		images, _ := body["images"].([]any)
+		content, _ := metadata["content"].([]any)
+		explicitMedia := slices.ContainsFunc(content, func(value any) bool {
+			item, _ := value.(map[string]any)
+			return item != nil && item["type"] != "text"
+		})
+		if !nativeContent && len(images) == 0 && !explicitMedia {
+			frame := body["input_reference"]
+			if frame == nil {
+				frame = body["image"]
+			}
+			if url, ok := frame.(string); ok && !isSD61MediaURL(strings.TrimSpace(url)) {
+				return false
+			}
+		}
+	}
 	for _, name := range []string{"firstImageUrl", "lastImageUrl"} {
 		if url, ok := body[name].(string); ok && !isSD61MediaURL(url) {
 			return false

@@ -328,9 +328,16 @@ func TestEpayCheckoutUsesZpayContract(t *testing.T) {
 		operation_setting.Price, operation_setting.MinTopUp, system_setting.ServerAddress, operation_setting.CustomCallbackAddress, common.SystemName = oldPrice, oldMin, oldAddress, oldCallback, oldName
 	})
 	operation_setting.Price, operation_setting.MinTopUp = 1, 1
-	system_setting.ServerAddress, operation_setting.CustomCallbackAddress, common.SystemName = "https://gmvupup.top", "", "GMVUPUP"
-	for _, method := range []string{"alipay", "wxpay"} {
-		t.Run(method, func(t *testing.T) {
+	system_setting.ServerAddress, common.SystemName = "https://gmvupup.com", "GMVUPUP"
+	for _, tc := range []struct {
+		method, callback, notifyURL string
+	}{
+		{"alipay", "https://gmvupup.top", "https://gmvupup.top/api/user/epay/notify"},
+		{"wxpay", "", "https://gmvupup.com/api/user/epay/notify"},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			operation_setting.CustomCallbackAddress = tc.callback
+			method := tc.method
 			w := httptest.NewRecorder()
 			ctx, _ := gin.CreateTestContext(w)
 			ctx.Set("id", 42)
@@ -346,8 +353,8 @@ func TestEpayCheckoutUsesZpayContract(t *testing.T) {
 			require.Equal(t, "success", response.Message)
 			assert.Equal(t, "https://zpayz.cn/submit.php", response.URL)
 			assert.Equal(t, "GMVUPUP API credits", response.Data["name"])
-			assert.Equal(t, "https://gmvupup.top/wallet", response.Data["return_url"])
-			assert.Equal(t, "https://gmvupup.top/api/user/epay/notify", response.Data["notify_url"])
+			assert.Equal(t, "https://gmvupup.com/wallet", response.Data["return_url"])
+			assert.Equal(t, tc.notifyURL, response.Data["notify_url"])
 			assert.Regexp(t, `^[0-9]{32}$`, response.Data["out_trade_no"])
 			assert.Equal(t, method, response.Data["type"])
 			verified, err := GetEpayClient().Verify(response.Data)

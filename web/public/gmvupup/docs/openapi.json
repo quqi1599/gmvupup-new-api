@@ -25,26 +25,18 @@
     "schemas": {
       "SeedanceRequest": {
         "type": "object",
-        "required": [
-          "model",
-          "content"
-        ],
+        "required": ["model", "content"],
         "properties": {
           "model": {
             "type": "string",
-            "enum": [
-              "doubao-seedance-2.5",
-              "doubao-seedance-2.0"
-            ]
+            "enum": ["doubao-seedance-2.5", "doubao-seedance-2.0"]
           },
           "content": {
             "type": "array",
             "minItems": 1,
             "items": {
               "type": "object",
-              "required": [
-                "type"
-              ],
+              "required": ["type"],
               "properties": {
                 "type": {
                   "type": "string"
@@ -74,9 +66,7 @@
       },
       "VideoTask": {
         "type": "object",
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "properties": {
           "id": {
             "type": "string",
@@ -178,10 +168,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "model",
-                  "prompt"
-                ],
+                "required": ["model", "prompt"],
                 "properties": {
                   "model": {
                     "type": "string"
@@ -232,10 +219,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "model",
-                  "messages"
-                ],
+                "required": ["model", "messages"],
                 "properties": {
                   "model": {
                     "type": "string"
@@ -276,11 +260,7 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "model",
-                  "image",
-                  "prompt"
-                ],
+                "required": ["model", "image", "prompt"],
                 "properties": {
                   "model": {
                     "type": "string",

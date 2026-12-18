@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Image, Video, MessageSquare, Box } from 'lucide-react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
@@ -43,6 +44,7 @@ import {
   getFixedPriceUnit,
   isTokenBasedModel,
 } from '@/features/pricing/lib/model-helpers'
+import { withBasePricing } from '@/features/pricing/lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '@/features/pricing/lib/price'
 import {
   getVideoSecondPricing,
@@ -64,19 +66,20 @@ export function ConsoleModelCard(props: {
 }) {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
-  const now = useBillingTime(props.model.billing_expr)
+  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const now = useBillingTime(model.billing_expr)
   const options = {
     tokenUnit: 'M' as const,
     priceRate: props.priceRate,
     usdExchangeRate: props.usdExchangeRate,
     groupRatioMultiplier: getDynamicDisplayGroupRatio(
-      props.model,
+      model,
       props.selectedGroup
     ),
-    usageSchema: props.model.billing_usage_schema,
+    usageSchema: model.billing_usage_schema,
     now: now === undefined ? undefined : new Date(now),
   }
-  const summary = getDynamicPricingSummary(props.model, options)
+  const summary = getDynamicPricingSummary(model, options)
   const category = getModelCategory(props.model)
   const Icon = { image: Image, video: Video, text: MessageSquare, other: Box }[
     category
@@ -89,18 +92,18 @@ export function ConsoleModelCard(props: {
   }[category]
   const available =
     !props.selectedGroup ||
-    !props.model.enable_groups?.length ||
-    props.model.enable_groups.includes(props.selectedGroup)
+    !model.enable_groups?.length ||
+    model.enable_groups.includes(props.selectedGroup)
   const unpriced =
-    isUnconfiguredTaskUsageModel(props.model) ||
+    isUnconfiguredTaskUsageModel(model) ||
     (!summary &&
-      !isTokenBasedModel(props.model) &&
-      typeof props.model.model_price !== 'number')
-  const fixedUnit = getFixedPriceUnit(props.model)
+      !isTokenBasedModel(model) &&
+      typeof model.model_price !== 'number')
+  const fixedUnit = getFixedPriceUnit(model)
   const unit = fixedUnit === 'image' ? t('image') : t('request')
   const videoPricing =
     available && category === 'video'
-      ? getVideoSecondPricing(props.model, options)
+      ? getVideoSecondPricing(model, options)
       : null
   let billingLabel = t('Metered billing')
   if (category === 'image' && fixedUnit === 'image') {
@@ -128,7 +131,7 @@ export function ConsoleModelCard(props: {
           'unitPrices' in tier
             ? taskPricingConditions(
                 (tier as ParsedTaskTier).conditions,
-                props.model.billing_usage_schema,
+                model.billing_usage_schema,
                 i18n.language,
                 t
               )
@@ -169,17 +172,17 @@ export function ConsoleModelCard(props: {
       }))
     }
   } else if (!videoPricing && available && !unpriced && !summary) {
-    if (isTokenBasedModel(props.model)) {
+    if (isTokenBasedModel(model)) {
       const types = [
         'input',
         'output',
-        ...(props.model.cache_ratio != null ? (['cache'] as const) : []),
+        ...(model.cache_ratio != null ? (['cache'] as const) : []),
       ] as const
       rows = types.map((type) => ({
         key: type,
         label: t({ input: 'Input', output: 'Output', cache: 'Cached' }[type]),
         price: formatPrice(
-          props.model,
+          model,
           type,
           'M',
           false,
@@ -198,7 +201,7 @@ export function ConsoleModelCard(props: {
               ? t('Price per image')
               : t('Price per request'),
           price: formatRequestPrice(
-            props.model,
+            model,
             false,
             props.priceRate,
             props.usdExchangeRate,

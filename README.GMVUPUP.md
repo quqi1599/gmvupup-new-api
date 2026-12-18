@@ -1,8 +1,14 @@
 # GMVUPUP 官网定制
 
-GMVUPUP / gmvupup.com 的独立 New API 前端工作目录。官方基线为 `v1.0.0-rc.48`（`706144769e5bed5a47b78721e3bb11da3cf4c0b9`），官网初始分支 `codex/gmvupup-homepage`；文档开发与最终验证使用独立验证目录的 `codex/gmvupup-docs`。
+GMVUPUP / gmvupup.com 的独立 New API 前端工作目录。最初的官方基线为 `v1.0.0-rc.48`（`706144769e5bed5a47b78721e3bb11da3cf4c0b9`），官网初始分支 `codex/gmvupup-homepage`；文档开发与最终验证使用独立验证目录的 `codex/gmvupup-docs`。
 
 GitHub 账号已有官方同源 fork `quqi1599/new-api`；`gh repo fork --fork-name gmvupup-new-api` 返回已有 fork。因此本工作目录以 `origin` 指向现有 fork、`upstream` 指向 `QuantumNous/new-api`，与其他 New API 本地目录分开。GMVUPUP 使用独立发布分支 `codex/gmvupup-release`，通过 `.github/workflows/gmvupup-production.yml` 在既有 `ci-vps` runner 检查、构建并发布 `ghcr.io/quqi1599/gmvupup-new-api:sha-<commit前12位>`。生产按 digest 部署；不更新贵数旧站的 main 分支或镜像。
+
+## 2026-12-18 域名和上游版本
+
+- 本次合并的官方版本为 `v1.0.0-rc.53`（`0143253591179419b6a1a374ee8e350018dd6c66`）。保留本站现有的 GitHub Actions 发布流程与独立发布分支。
+- 主站使用 `https://gmvupup.com`，文档使用 `https://gmvupup.com/docs`。OpenAI 兼容客户端的 Base URL 为 `https://gmvupup.com/v1`。维护示例时同步检查多语言复制内容、Markdown 指南与 OpenAPI 文件。
+- 更新前端后运行文档与模型价格回归测试并检查构建产物。切换镜像时先验证镜像内嵌的页面与下载文件，再核对 Caddy 的静态资源规则，保留旧 API 兼容和支付通知地址。
 
 ## 2026-11-09 首页与控制台简化（当前本地版）
 

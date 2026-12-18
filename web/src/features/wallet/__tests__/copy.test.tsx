@@ -196,7 +196,8 @@ it('shows one yuan to pay and one yuan to receive without multiplying the CNY in
     .setConfig({ currency: { ...DEFAULT_CURRENCY_CONFIG } })
 })
 
-it('keeps new RMB order credits at one yuan and old USD-based orders at their original RMB value', async () => {
+it('keeps long order numbers and RMB and legacy credits readable inline', async () => {
+  const tradeNo = '20261218000123456789012345678901'
   useSystemConfigStore.getState().setConfig({
     currency: {
       ...DEFAULT_CURRENCY_CONFIG,
@@ -218,7 +219,7 @@ it('keeps new RMB order credits at one yuan and old USD-based orders at their or
             amount_cny: 1,
             credited_quota: 68493,
             money: 1,
-            trade_no: 'rmb-order',
+            trade_no: tradeNo,
             payment_method: 'alipay',
             create_time: 1,
           },
@@ -238,10 +239,13 @@ it('keeps new RMB order credits at one yuan and old USD-based orders at their or
   })
   render(
     <I18nextProvider i18n={i18n}>
-      <BillingHistoryDialog open onOpenChange={vi.fn()} />
+      <BillingHistoryDialog open inline onOpenChange={vi.fn()} />
     </I18nextProvider>
   )
-  await screen.findByText('rmb-order')
+  const trade = await screen.findByText(tradeNo)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(trade).toHaveClass('truncate')
+  expect(trade.closest('.flex-1')).toHaveClass('min-w-0')
   expect(screen.getAllByText('¥1')).toHaveLength(2)
   expect(screen.getAllByText('¥7.3')).toHaveLength(2)
   useSystemConfigStore

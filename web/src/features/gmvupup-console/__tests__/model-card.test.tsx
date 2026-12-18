@@ -80,6 +80,31 @@ describe('simple model cards', () => {
     ).toBeVisible()
     expect(screen.queryByText(/POST \/v1/)).not.toBeInTheDocument()
   })
+  it('keeps the ordinary price when a separate task price is unconfigured', () => {
+    const mixed: PricingModel = {
+      ...image,
+      ordinary_pricing: true,
+      billing_usage_schema: { image_count: { type: 'number', unit: 'count' } },
+      billing_plugin_variants: [
+        {
+          plugin_key: 'alpha',
+          plugin_name: 'Alpha',
+          billing_mode: 'tiered_expr',
+          billing_expr: '',
+          billing_usage_schema: {
+            image_count: { type: 'number', unit: 'count' },
+          },
+        },
+      ],
+    }
+    render(
+      <ConsoleModelCard {...baseProps} model={mixed} selectedGroup='vip' />
+    )
+    const pricing = screen.getByRole('group', { name: 'Pricing' })
+    expect(pricing).toHaveTextContent('¥0.04')
+    expect(pricing).toHaveTextContent('/ image')
+    expect(pricing).not.toHaveTextContent('Price pending configuration')
+  })
   it('does not present the cheapest other group when the selected group is unavailable', () => {
     render(
       <ConsoleModelCard

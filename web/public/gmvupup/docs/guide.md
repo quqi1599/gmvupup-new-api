@@ -24,16 +24,16 @@ curl -sS --fail-with-body --max-time 30 'https://gmvupup.com/v1/models' \
 
 以下路径都相对于 `https://gmvupup.com`。涉及生成的 POST 会产生用量。首次验证可从一段短文案、一张图或一条短视频开始。
 
-| 要做什么 | HTTP 接口 | 结果字段 |
-| --- | --- | --- |
-| 查当前密钥可用的模型 | `GET /v1/models` | `data[].id` |
-| 写文案或发起对话 | `POST /v1/chat/completions` | `choices[0].message.content`（非流式） |
-| 从文字生成图片 | `POST /v1/images/generations` | `data[].url` 或 `data[].b64_json` |
-| 上传参考图并编辑 | `POST /v1/images/edits` | `data[].url` 或 `data[].b64_json` |
-| 提交 Seedance 视频 | `POST /doubao/api/v3/contents/generations/tasks` | `id` |
-| 查询 Seedance 视频 | `GET /doubao/api/v3/contents/generations/tasks/{task_id}` | `status`、`content.video_url` |
-| 提交 MiniMax-H3 视频 | `POST /v2/video_generation` | `task_id` |
-| 查询 MiniMax-H3 视频 | `GET /v2/query/video_generation/{task_id}` | `task.status`、`task.content.url` |
+| 要做什么             | HTTP 接口                                                 | 结果字段                               |
+| -------------------- | --------------------------------------------------------- | -------------------------------------- |
+| 查当前密钥可用的模型 | `GET /v1/models`                                          | `data[].id`                            |
+| 写文案或发起对话     | `POST /v1/chat/completions`                               | `choices[0].message.content`（非流式） |
+| 从文字生成图片       | `POST /v1/images/generations`                             | `data[].url` 或 `data[].b64_json`      |
+| 上传参考图并编辑     | `POST /v1/images/edits`                                   | `data[].url` 或 `data[].b64_json`      |
+| 提交 Seedance 视频   | `POST /doubao/api/v3/contents/generations/tasks`          | `id`                                   |
+| 查询 Seedance 视频   | `GET /doubao/api/v3/contents/generations/tasks/{task_id}` | `status`、`content.video_url`          |
+| 提交 MiniMax-H3 视频 | `POST /v2/video_generation`                               | `task_id`                              |
+| 查询 MiniMax-H3 视频 | `GET /v2/query/video_generation/{task_id}`                | `task.status`、`task.content.url`      |
 
 公开 OpenAPI 文件覆盖模型目录、对话、图片和 Seedance。MiniMax-H3 的调用示例见模型广场中该模型的「详情 → API」。 [OpenAPI JSON](https://gmvupup.com/gmvupup/docs/openapi.json) · [模型广场](https://gmvupup.com/pricing)
 
@@ -209,13 +209,13 @@ Seedance 页面显示的是参考秒价，实际按视频 Token 及适用分组�
 
 先读 HTTP 状态和响应正文。保存调用时间、模型 ID、HTTP 状态、`error.code` 与 `error.message`（如有）、视频任务 ID，以及响应头中的 `x-oneapi-request-id`（如有）。任务 ID 用于查询生成状态，请求 ID 用于排障。 [错误与重试](https://gmvupup.com/docs/errors)
 
-| 情况 | 处理方式 |
-| --- | --- |
-| `400` 请求参数错误 | 检查模型 ID、接口路径、JSON 或表单格式和字段值，修正后重发。 |
-| `401` 身份验证失败 | 检查环境变量是否为空、密钥是否有效、Bearer 请求头是否完整。 |
-| `403` 权限或额度问题 | 按响应检查模型权限、分组、额度以及密钥的访问限制。 |
-| 查询返回 `404` | 核对接口路径、任务 ID 和提交该任务使用的密钥。 |
-| `429` 限流 | 降低并发。有 `Retry-After` 时遵循该值。状态查询可做有上限的退避重试。 |
-| `5xx` 或提交超时 | 保存响应和请求 ID。有任务 ID 就查询原任务。提交结果不明时，先核查任务和使用记录再决定是否重发，避免重复生成和扣费。 |
-| 查询超时 | 保留任务 ID，延迟后重试 GET。应用侧等待超时后，服务端任务可能仍在运行。 |
-| 结果链接失效 | 查询原任务，看是否返回可用的新链接。及时把可用结果保存到自己的存储。 |
+| 情况                 | 处理方式                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `400` 请求参数错误   | 检查模型 ID、接口路径、JSON 或表单格式和字段值，修正后重发。                                                        |
+| `401` 身份验证失败   | 检查环境变量是否为空、密钥是否有效、Bearer 请求头是否完整。                                                         |
+| `403` 权限或额度问题 | 按响应检查模型权限、分组、额度以及密钥的访问限制。                                                                  |
+| 查询返回 `404`       | 核对接口路径、任务 ID 和提交该任务使用的密钥。                                                                      |
+| `429` 限流           | 降低并发。有 `Retry-After` 时遵循该值。状态查询可做有上限的退避重试。                                               |
+| `5xx` 或提交超时     | 保存响应和请求 ID。有任务 ID 就查询原任务。提交结果不明时，先核查任务和使用记录再决定是否重发，避免重复生成和扣费。 |
+| 查询超时             | 保留任务 ID，延迟后重试 GET。应用侧等待超时后，服务端任务可能仍在运行。                                             |
+| 结果链接失效         | 查询原任务，看是否返回可用的新链接。及时把可用结果保存到自己的存储。                                                |
