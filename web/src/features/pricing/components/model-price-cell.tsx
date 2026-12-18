@@ -31,10 +31,10 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { getFixedPriceUnit, isTokenBasedModel } from '../lib/model-helpers'
-import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import {
   getVideoSecondPricing,
+  withCatalogPricing,
   taskUsageUnitLabel,
 } from '../lib/task-price-display'
 import type { PricingModel, TokenUnit } from '../types'
@@ -54,7 +54,7 @@ export function ModelPriceCell(props: {
   showExpression?: boolean
 }) {
   const { t, i18n } = useTranslation()
-  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const model = useMemo(() => withCatalogPricing(props.model), [props.model])
   const currency = useSystemConfigStore((state) => state.config.currency)
   const currencyLabel =
     currency.quotaDisplayType === 'TOKENS' ? 'USD' : getCurrencyLabel()

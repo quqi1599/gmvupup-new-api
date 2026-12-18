@@ -38,8 +38,8 @@ import {
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
 import { isTokenBasedModel } from './model-helpers'
-import { withBasePricing } from './plugin-pricing'
 import { calculateTokenPrice } from './price'
+import { withCatalogPricing } from './task-price-display'
 
 // ----------------------------------------------------------------------------
 // Filter Utilities
@@ -90,7 +90,7 @@ export function filterByGroup(
 export function getModelQuotaType(
   listedModel: PricingModel
 ): Exclude<QuotaTypeOption, 'all'> | undefined {
-  const model = withBasePricing(listedModel)
+  const model = withCatalogPricing(listedModel)
   // Task-usage models retain their own category.
   if (hasTaskUsageSchema(model)) return QUOTA_TYPES.TASK
 
@@ -166,7 +166,7 @@ function getSortPrice(
   listedModel: PricingModel,
   kind: SortPriceKind
 ): number | undefined {
-  const model = withBasePricing(listedModel)
+  const model = withCatalogPricing(listedModel)
   if (kind === 'request') {
     const example = getCardExamplePrice(model, { tokenUnit: 'M' })
     if (example) return example.total

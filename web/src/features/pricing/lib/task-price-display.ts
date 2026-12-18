@@ -45,8 +45,82 @@ import {
   formatTaskUsageUnitPrice,
   type DynamicPriceOptions,
 } from './dynamic-price'
-import { withPluginPricing } from './plugin-pricing'
+import { withBasePricing, withPluginPricing } from './plugin-pricing'
 import { getTaskPricingDisplayTiers } from './task-matrix-display'
+
+// The catalog advertises the Doubao video task, even when ordinary requests
+// also have a token price. Only override that price for a complete matrix.
+// Model details keep the original record for the separate provider tabs.
+export function withCatalogPricing(model: PricingModel): PricingModel {
+  const variant = model.billing_plugin_variants?.[0]
+  if (variant && isNativeSeedanceModel(model)) {
+    const task = withPluginPricing(model, variant)
+    if (getSeedanceSecondRates(task)) {
+      return { ...task, billing_plugin_variants: [variant] }
+    }
+  }
+  return withBasePricing(model)
+}
+
+function getSeedanceSecondRates(priced: PricingModel) {
+  if (priced.billing_mode !== 'tiered_expr') return null
+  const schema = priced.billing_usage_schema
+  const expression = splitBillingExprAndRequestRules(priced.billing_expr || '')
+  if (expression.requestRuleExpr || schema?.tokens?.unit !== 'token') {
+    return null
+  }
+  const tiers = getTaskPricingDisplayTiers(expression.billingExpr, schema)
+  const resolutions = schema.resolution?.enum ?? []
+  if (
+    !tiers ||
+    tiers.length !== resolutions.length * 2 ||
+    !resolutions.length
+  ) {
+    return null
+  }
+  const modelName = getCustomerModelName(priced)
+  // Official 16:9 output sizes and 24 fps. 480p differs between 2.0 and 2.5.
+  // https://docs.volcengine.com/docs/ark/video-generation-tutorial?lang=zh
+  // https://docs.volcengine.com/docs/ark/model-pricing?lang=zh
+  const pixels: Record<string, number> = {
+    '480p': modelName === 'Seedance 2.0' ? 864 * 496 : 854 * 480,
+    '720p': 1280 * 720,
+    '1080p': 1920 * 1080,
+    '4k': 3840 * 2160,
+  }
+  const rows: { resolution: string; price: number; referencePrice: number }[] =
+    []
+  for (const resolution of resolutions) {
+    if (!pixels[resolution]) return null
+    const prices: number[] = []
+    for (const input of ['none', 'video']) {
+      const matching = tiers.filter(
+        (tier) =>
+          tier.conditions.length === 2 &&
+          tier.conditions.every(
+            (condition) =>
+              (condition.field === 'resolution' &&
+                condition.value === resolution) ||
+              (condition.field === 'video_input' && condition.value === input)
+          )
+      )
+      const tier = matching[0]
+      if (
+        matching.length !== 1 ||
+        tier.constant !== 0 ||
+        tier.conditionText ||
+        Object.keys(tier.unitPrices).some((key) => key !== 'tokens')
+      ) {
+        return null
+      }
+      const rate = tier.unitPrices.tokens
+      if (!Number.isFinite(rate) || rate < 0) return null
+      prices.push((rate * pixels[resolution] * 24) / 1024 / 1_000_000)
+    }
+    rows.push({ resolution, price: prices[0], referencePrice: prices[1] })
+  }
+  return rows
+}
 
 export type VideoSecondPricing = {
   rows: { resolution: string; price: string; referencePrice?: string }[]
@@ -63,69 +137,15 @@ export function getVideoSecondPricing(
   const priced =
     variants?.length === 1 ? withPluginPricing(model, variants[0]) : model
   if (isNativeSeedanceModel(model)) {
-    const schema = priced.billing_usage_schema
-    const expression = splitBillingExprAndRequestRules(
-      priced.billing_expr || ''
-    )
-    if (expression.requestRuleExpr || schema?.tokens?.unit !== 'token') {
-      return null
-    }
-    const tiers = getTaskPricingDisplayTiers(expression.billingExpr, schema)
-    const resolutions = schema.resolution?.enum ?? []
-    if (
-      !tiers ||
-      tiers.length !== resolutions.length * 2 ||
-      !resolutions.length
-    ) {
-      return null
-    }
-    const modelName = getCustomerModelName(model)
-    const fixedFractionDigits = modelName === 'Seedance 2.5' ? 1 : undefined
-    // Official 16:9 output sizes and 24 fps. 480p differs between 2.0 and 2.5.
-    // https://docs.volcengine.com/docs/ark/video-generation-tutorial?lang=zh
-    // https://docs.volcengine.com/docs/ark/model-pricing?lang=zh
-    const pixels: Record<string, number> = {
-      '480p': modelName === 'Seedance 2.0' ? 864 * 496 : 854 * 480,
-      '720p': 1280 * 720,
-      '1080p': 1920 * 1080,
-      '4k': 3840 * 2160,
-    }
-    const rows: VideoSecondPricing['rows'] = []
-    for (const resolution of resolutions) {
-      if (!pixels[resolution]) return null
-      const prices: string[] = []
-      for (const input of ['none', 'video']) {
-        const matching = tiers.filter(
-          (tier) =>
-            tier.conditions.length === 2 &&
-            tier.conditions.every(
-              (condition) =>
-                (condition.field === 'resolution' &&
-                  condition.value === resolution) ||
-                (condition.field === 'video_input' && condition.value === input)
-            )
-        )
-        const tier = matching[0]
-        if (
-          matching.length !== 1 ||
-          tier.constant !== 0 ||
-          tier.conditionText ||
-          Object.keys(tier.unitPrices).some((key) => key !== 'tokens')
-        ) {
-          return null
-        }
-        const rate = tier.unitPrices.tokens
-        if (!Number.isFinite(rate) || rate < 0) return null
-        prices.push(
-          formatTaskUsageUnitPrice(
-            (rate * pixels[resolution] * 24) / 1024 / 1_000_000,
-            options,
-            fixedFractionDigits
-          )
-        )
-      }
-      rows.push({ resolution, price: prices[0], referencePrice: prices[1] })
-    }
+    const rates = getSeedanceSecondRates(priced)
+    if (!rates) return null
+    const digits =
+      getCustomerModelName(model) === 'Seedance 2.5' ? 1 : undefined
+    const rows = rates.map(({ resolution, price, referencePrice }) => ({
+      resolution,
+      price: formatTaskUsageUnitPrice(price, options, digits),
+      referencePrice: formatTaskUsageUnitPrice(referencePrice, options, digits),
+    }))
     return { rows, estimated: true }
   }
   if (

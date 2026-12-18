@@ -34,6 +34,8 @@ import { DynamicPricingBreakdown } from '../components/dynamic-pricing-breakdown
 import { ModelCard } from '../components/model-card'
 import { ModelDetailsContent } from '../components/model-details'
 import { ModelPriceCell } from '../components/model-price-cell'
+import { getBillingModeLabelKey } from '../lib/billing-mode'
+import { getModelQuotaType } from '../lib/filters'
 import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import {
   hasSimpleTaskPricing,
@@ -156,6 +158,64 @@ it('shows Seedance second estimates across cards, cells and details while retain
   expect(details.getAllByText(/按16:9、24fps估算/).length).toBeGreaterThan(0)
   expect(details.getAllByText(/最终按实际视频 Token/).length).toBeGreaterThan(0)
   expect(JSON.stringify(seedanceSecondPriceModel)).toBe(before)
+})
+
+it('prefers native Seedance video estimates in the catalog even when ordinary token prices exist', () => {
+  const mixed: PricingModel = {
+    ...seedanceSecondPriceModel,
+    ordinary_pricing: true,
+    model_ratio: 37.5,
+  }
+  const previous = useSystemConfigStore.getState().config.currency
+  onTestFinished(() =>
+    useSystemConfigStore.getState().setConfig({ currency: previous })
+  )
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'CNY',
+      usdExchangeRate: 7.3,
+    },
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  render(
+    <QueryClientProvider client={client}>
+      <ModelCard model={mixed} onClick={vi.fn()} tokenUnit='M' />
+      <ModelPriceCell model={mixed} options={{ tokenUnit: 'M' }} />
+      <ConsoleModelCard
+        model={mixed}
+        selectedGroup='default'
+        priceRate={7.3}
+        usdExchangeRate={7.3}
+        onDetails={vi.fn()}
+      />
+    </QueryClientProvider>
+  )
+  for (const label of ['480p', '720p', '1080p', '¥0.5', '¥1.2', '¥3.0']) {
+    expect(screen.getAllByText(label)).toHaveLength(3)
+  }
+  expect(screen.queryByText(/547[.]5/)).not.toBeInTheDocument()
+  expect(getModelQuotaType(mixed)).toBe('task')
+  expect(getBillingModeLabelKey(mixed)).toBe('Task billing')
+  expect(mixed.ordinary_pricing).toBe(true)
+})
+
+it('falls back to ordinary pricing if the native Seedance matrix is incomplete', () => {
+  const variant = seedanceSecondPriceModel.billing_plugin_variants?.[0]
+  if (!variant) throw new Error('Seedance fixture needs a Doubao variant')
+  const incomplete: PricingModel = {
+    ...seedanceSecondPriceModel,
+    ordinary_pricing: true,
+    billing_plugin_variants: [{ ...variant, billing_expr: '' }],
+  }
+  expect(getModelQuotaType(incomplete)).toBe('token')
+  expect(getBillingModeLabelKey(incomplete)).toBe('Token-based')
+  render(<ModelPriceCell model={incomplete} />)
+  expect(screen.getByText('Input')).toBeVisible()
+  expect(screen.queryByText(/16:9.*24.*fps/i)).not.toBeInTheDocument()
 })
 
 it('uses the Seedance 2.0 480p dimensions and 4K tier without scaling seconds by the token-unit selector', () => {

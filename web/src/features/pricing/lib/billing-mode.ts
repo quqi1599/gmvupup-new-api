@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import type { PricingModel } from '../types'
 import { hasTaskUsageSchema, isDynamicPricingModel } from './dynamic-price'
 import { getFixedPriceUnit, isTokenBasedModel } from './model-helpers'
-import { withBasePricing } from './plugin-pricing'
+import { withCatalogPricing } from './task-price-display'
 
 export type BillingModeLabelKey =
   | 'Per Request'
@@ -31,7 +31,7 @@ export type BillingModeLabelKey =
 export function getBillingModeLabelKey(
   listedModel: PricingModel
 ): BillingModeLabelKey {
-  const model = withBasePricing(listedModel)
+  const model = withCatalogPricing(listedModel)
   // Task-usage models badge as one business category; the metering unit
   // ($/1M token, $/credit, $/second) is already carried by the price line.
   if (hasTaskUsageSchema(model)) return 'Task billing'

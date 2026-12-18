@@ -44,13 +44,13 @@ import {
   getFixedPriceUnit,
   isTokenBasedModel,
 } from '@/features/pricing/lib/model-helpers'
-import { withBasePricing } from '@/features/pricing/lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '@/features/pricing/lib/price'
 import {
   getVideoSecondPricing,
   taskPriceLabel,
   taskUsageUnitLabel,
   taskPricingConditions,
+  withCatalogPricing,
 } from '@/features/pricing/lib/task-price-display'
 import type { PricingModel } from '@/features/pricing/types'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -66,7 +66,7 @@ export function ConsoleModelCard(props: {
 }) {
   const { t, i18n } = useTranslation()
   useSystemConfigStore((state) => state.config.currency)
-  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const model = useMemo(() => withCatalogPricing(props.model), [props.model])
   const now = useBillingTime(model.billing_expr)
   const options = {
     tokenUnit: 'M' as const,

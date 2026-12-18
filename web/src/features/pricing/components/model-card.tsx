@@ -43,10 +43,10 @@ import {
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
 import { getFixedPriceUnit, isTokenBasedModel } from '../lib/model-helpers'
-import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import {
   getVideoSecondPricing,
+  withCatalogPricing,
   taskPriceLabel,
   taskUsageUnitLabel,
 } from '../lib/task-price-display'
@@ -72,8 +72,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const priceRate = props.priceRate ?? 1
   const usdExchangeRate = props.usdExchangeRate ?? 1
   const showRechargePrice = props.showRechargePrice ?? false
-  // Prices summarise the model-level price when ordinary requests pay it.
-  const model = useMemo(() => withBasePricing(props.model), [props.model])
+  const model = useMemo(() => withCatalogPricing(props.model), [props.model])
   const isTokenBased = isTokenBasedModel(model)
   const fixedPriceUnit = getFixedPriceUnit(model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'

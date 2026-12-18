@@ -358,6 +358,7 @@ describe('GMVUPUP documentation', () => {
       model_name: 'doubao-seedance-2.5',
       quota_type: 0,
       model_ratio: 37.5,
+      ordinary_pricing: true,
       enable_groups: ['default'],
       supported_endpoint_types: ['openai', 'anthropic', 'openai-video'],
       billing_plugin_variants: [
@@ -380,6 +381,7 @@ describe('GMVUPUP documentation', () => {
     expect(within(table).getByText('doubao-seedance-2.5')).toBeVisible()
     expect(within(table).getByText('¥0.5')).toBeVisible()
     expect(within(table).getByText('¥1.2')).toBeVisible()
+    expect(table).not.toHaveTextContent('¥547.5')
     await router.navigate({ to: '/docs/$topic', params: { topic: 'models' } })
     expect(await screen.findByText('doubao', { exact: true })).toBeVisible()
     expect(screen.queryByText('openai-video')).not.toBeInTheDocument()
