@@ -1,6 +1,6 @@
 # GMVUPUP 官网定制
 
-GMVUPUP / gmvupup.top 的独立 New API 前端工作目录。官方基线为 `v1.0.0-rc.48`（`706144769e5bed5a47b78721e3bb11da3cf4c0b9`），官网初始分支 `codex/gmvupup-homepage`；文档开发与最终验证使用独立验证目录的 `codex/gmvupup-docs`。
+GMVUPUP / gmvupup.com 的独立 New API 前端工作目录。官方基线为 `v1.0.0-rc.48`（`706144769e5bed5a47b78721e3bb11da3cf4c0b9`），官网初始分支 `codex/gmvupup-homepage`；文档开发与最终验证使用独立验证目录的 `codex/gmvupup-docs`。
 
 GitHub 账号已有官方同源 fork `quqi1599/new-api`；`gh repo fork --fork-name gmvupup-new-api` 返回已有 fork。因此本工作目录以 `origin` 指向现有 fork、`upstream` 指向 `QuantumNous/new-api`，与其他 New API 本地目录分开。GMVUPUP 使用独立发布分支 `codex/gmvupup-release`，通过 `.github/workflows/gmvupup-production.yml` 在既有 `ci-vps` runner 检查、构建并发布 `ghcr.io/quqi1599/gmvupup-new-api:sha-<commit前12位>`。生产按 digest 部署；不更新贵数旧站的 main 分支或镜像。
 
@@ -21,7 +21,7 @@ GitHub 账号已有官方同源 fork `quqi1599/new-api`；`gh repo fork --fork-n
 
 ## API 文档
 
-入口 `/docs`，适配 GMVUPUP 的 Base URL `https://gmvupup.top/v1`。参考 AGToken 文档的信息结构，重做为本站暖白、深绿、荧光绿的三栏排版；手机端改为抽屉目录。
+入口 `/docs`，适配 GMVUPUP 的 Base URL `https://gmvupup.com/v1`。参考 AGToken 文档的信息结构，重做为本站暖白、深绿、荧光绿的三栏排版；手机端改为抽屉目录。
 
 - 8 篇内容：快速开始、身份验证、模型目录、图像生成、图像编辑、对话生成、视频任务、错误与重试。
 - 文档搜索、Enter 打开结果、页内导航、上下篇、Base URL 复制、cURL/Python/JavaScript 切换、示例模型切换、代码复制和下载。

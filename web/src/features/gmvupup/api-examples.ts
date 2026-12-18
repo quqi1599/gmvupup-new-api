@@ -30,7 +30,7 @@ export function isCcgSeedanceModel(model: PricingModel): boolean {
 }
 
 export const API_EXAMPLES = {
-  curl: `curl "https://gmvupup.top/v1/videos" \\
+  curl: `curl "https://gmvupup.com/v1/videos" \\
   -H "Authorization: Bearer $GMVUPUP_API_KEY" \\
   -H "Content-Type: application/json" \\
   --max-time 240 \\
@@ -45,7 +45,7 @@ export const API_EXAMPLES = {
 import requests
 
 response = requests.post(
-    "https://gmvupup.top/v1/videos",
+    "https://gmvupup.com/v1/videos",
     headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},
     json={
         "model": "doubao-seedance-2.5",
@@ -59,7 +59,7 @@ response = requests.post(
 response.raise_for_status()
 task = response.json()
 print(task)  # Save task["id"] before polling.`,
-  javascript: `const response = await fetch("https://gmvupup.top/v1/videos", {
+  javascript: `const response = await fetch("https://gmvupup.com/v1/videos", {
   method: "POST",
   headers: {
     Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,

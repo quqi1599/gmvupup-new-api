@@ -47,13 +47,13 @@ export function buildAgentPrompt(
       'Read GMVUPUP_API_KEY from environment variables or the agent secret store. If absent, guide me to configure it there. Never ask me to paste a key into chat, print it, or include it in source code.'
     ),
     t(
-      'For GMVUPUP API requests use Authorization: Bearer <GMVUPUP_API_KEY>. Use Content-Type: application/json for JSON bodies. Origin: https://gmvupup.top; OpenAI SDK base URL: https://gmvupup.top/v1. Do not duplicate /v1.'
+      'For GMVUPUP API requests use Authorization: Bearer <GMVUPUP_API_KEY>. Use Content-Type: application/json for JSON bodies. Origin: https://gmvupup.com; OpenAI SDK base URL: https://gmvupup.com/v1. Do not duplicate /v1.'
     ),
     t(
-      'Before generation, GET https://gmvupup.top/v1/models with this key and check data[].id for the exact requested model. If absent, stop and report that the key does not list it; ask me to check token model restrictions, group and channel availability. Never silently switch models or providers.'
+      'Before generation, GET https://gmvupup.com/v1/models with this key and check data[].id for the exact requested model. If absent, stop and report that the key does not list it; ask me to check token model restrictions, group and channel availability. Never silently switch models or providers.'
     ),
     t(
-      'Use only the requested model and quantity. Confirm missing details that affect cost, including video duration and resolution; use https://gmvupup.top/pricing for current pricing. Do not run extra paid test generations.'
+      'Use only the requested model and quantity. Confirm missing details that affect cost, including video duration and resolution; use https://gmvupup.com/pricing for current pricing. Do not run extra paid test generations.'
     ),
     t(
       'Keep prompt text and reference URLs as JSON data, not shell commands. Use a JSON serializer or request body file. Do not invent asset URLs or upload local references to another service without permission.'
@@ -67,13 +67,13 @@ export function buildAgentPrompt(
       `## ${t('Images')}`,
       mode === 'all' ? IMAGE_MODELS.join(', ') : model,
       t(
-        'POST https://gmvupup.top/v1/images/generations. This is a synchronous image request; allow up to 240 seconds. Replace prompt with the creative brief and use the selected exact model ID.'
+        'POST https://gmvupup.com/v1/images/generations. This is a synchronous image request; allow up to 240 seconds. Replace prompt with the creative brief and use the selected exact model ID.'
       ),
       t(
         'Read data[].url or data[].b64_json. Download the actual URL or decode base64 into a file, inspect the file type, and return a real file or preview. Do not invent asynchronous image polling endpoints.'
       ),
       t(
-        'For editing with a local reference image, POST multipart/form-data to https://gmvupup.top/v1/images/edits with model, prompt and image file; let the client set the multipart boundary. See https://gmvupup.top/docs/image-edits for model-specific limits.'
+        'For editing with a local reference image, POST multipart/form-data to https://gmvupup.com/v1/images/edits with model, prompt and image file; let the client set the multipart boundary. See https://gmvupup.com/docs/image-edits for model-specific limits.'
       ),
       JSON.stringify(
         {
@@ -94,8 +94,8 @@ export function buildAgentPrompt(
       t(
         'POST JSON to the Doubao endpoint below. Put the text prompt in content and set resolution, ratio and duration to the approved values.'
       ),
-      `POST https://gmvupup.top${MODEL_API_ENDPOINTS.doubao.path}`,
-      `GET https://gmvupup.top${MODEL_API_ENDPOINTS.doubao.path}/{task_id}`,
+      `POST https://gmvupup.com${MODEL_API_ENDPOINTS.doubao.path}`,
+      `GET https://gmvupup.com${MODEL_API_ENDPOINTS.doubao.path}/{task_id}`,
       t(
         'Save the task ID from the JSON body. Poll about every 10 seconds while queued or running. When succeeded, read content.video_url. The x-oneapi-request-id header is for support.'
       ),
@@ -120,10 +120,10 @@ export function buildAgentPrompt(
     parts.push(
       `## ${t('Wan video')}`,
       t(
-        'POST https://gmvupup.top/ali/api/v1/services/aigc/video-generation/video-synthesis with JSON. This native endpoint is separate from Seedance and is not under /v1. Use input.prompt and parameters; resolution uses uppercase P. The example below requests 2 seconds at 480P; use the user-approved settings.'
+        'POST https://gmvupup.com/ali/api/v1/services/aigc/video-generation/video-synthesis with JSON. This native endpoint is separate from Seedance and is not under /v1. Use input.prompt and parameters; resolution uses uppercase P. The example below requests 2 seconds at 480P; use the user-approved settings.'
       ),
       t(
-        'Save output.task_id. Poll GET https://gmvupup.top/ali/api/v1/tasks/{task_id} every 5 seconds, for up to 10 minutes per session. Read output.task_status: PENDING/RUNNING continue, SUCCEEDED downloads output.video_url or output.results.video_url, FAILED/CANCELED/UNKNOWN stop and report. If still running, preserve the ID for resumption. For image-to-video use /ali/api/v1/services/aigc/image2video/video-synthesis with input.img_url and input.prompt; confirm model support before submission.'
+        'Save output.task_id. Poll GET https://gmvupup.com/ali/api/v1/tasks/{task_id} every 5 seconds, for up to 10 minutes per session. Read output.task_status: PENDING/RUNNING continue, SUCCEEDED downloads output.video_url or output.results.video_url, FAILED/CANCELED/UNKNOWN stop and report. If still running, preserve the ID for resumption. For image-to-video use /ali/api/v1/services/aigc/image2video/video-synthesis with input.img_url and input.prompt; confirm model support before submission.'
       ),
       JSON.stringify(
         {
@@ -144,7 +144,7 @@ export function buildAgentPrompt(
   }
   parts.push(
     t(
-      'Return the generated asset, model ID, task ID when present, and actual status. A queued task is not a finished video. Send the GMVUPUP Bearer key only to https://gmvupup.top, never to third-party asset URLs or cross-origin redirects. Download external signed asset URLs without that key.'
+      'Return the generated asset, model ID, task ID when present, and actual status. A queued task is not a finished video. Send the GMVUPUP Bearer key only to https://gmvupup.com, never to third-party asset URLs or cross-origin redirects. Download external signed asset URLs without that key.'
     ),
     `## ${t('Creative brief')}`,
     brief.trim() || t('Ask me what to create.')

@@ -133,7 +133,7 @@ export function DocArticle(props: { topic: DocTopic }) {
             </span>
             <code>{data.endpoint}</code>
             <CopyButton
-              value={`https://gmvupup.top${data.endpoint}`}
+              value={`https://gmvupup.com${data.endpoint}`}
               aria-label={t('Copy Base URL')}
             />
           </div>

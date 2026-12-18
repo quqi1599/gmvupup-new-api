@@ -58,7 +58,7 @@ export const DOC_IDS = [
   'errors',
 ] as const
 export type DocTopic = (typeof DOC_IDS)[number]
-export const API_ORIGIN = 'https://gmvupup.top'
+export const API_ORIGIN = 'https://gmvupup.com'
 export const API_BASE_URL = `${API_ORIGIN}/v1`
 export const DOC_PAGES: Record<DocTopic, DocPage> = {
   'quick-start': {
@@ -67,11 +67,11 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     group: 'start',
     keywords: 'start 开始 入门 base url 地址 接口',
     examples: {
-      curl: 'curl "https://gmvupup.top/v1/models" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
+      curl: 'curl "https://gmvupup.com/v1/models" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
       python:
-        'import os\nimport requests\n\nresponse = requests.get(\n    "https://gmvupup.top/v1/models",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    timeout=30,\n)\nresponse.raise_for_status()\nprint(response.json())',
+        'import os\nimport requests\n\nresponse = requests.get(\n    "https://gmvupup.com/v1/models",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    timeout=30,\n)\nresponse.raise_for_status()\nprint(response.json())',
       javascript:
-        'const response = await fetch("https://gmvupup.top/v1/models", {\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n  },\n  signal: AbortSignal.timeout(30000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
+        'const response = await fetch("https://gmvupup.com/v1/models", {\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n  },\n  signal: AbortSignal.timeout(30000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
     },
     notes: [
       'Keep API keys on your server or in environment variables. Never include a live key in frontend code or public repositories.',
@@ -107,7 +107,7 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
       'Create a key in the console and include it in the Authorization header. The key must be allowed to use the selected model and group.',
     ],
     examples: {
-      curl: 'export GMVUPUP_API_KEY="YOUR_GMVUPUP_API_KEY"\n\ncurl "https://gmvupup.top/v1/models" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
+      curl: 'export GMVUPUP_API_KEY="YOUR_GMVUPUP_API_KEY"\n\ncurl "https://gmvupup.com/v1/models" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
       python:
         'import os\n\nheaders = {\n    "Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"],\n    "Content-Type": "application/json",\n}',
       javascript:
@@ -144,11 +144,11 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
       'The directory below reads the public model catalog. Your API key may have a narrower model scope; GET /v1/models returns the list visible to that key.',
     ],
     examples: {
-      curl: 'curl "https://gmvupup.top/v1/models" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
+      curl: 'curl "https://gmvupup.com/v1/models" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
       python:
-        'import os\nimport requests\n\nresponse = requests.get(\n    "https://gmvupup.top/v1/models",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    timeout=30,\n)\nresponse.raise_for_status()\nprint(response.json())',
+        'import os\nimport requests\n\nresponse = requests.get(\n    "https://gmvupup.com/v1/models",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    timeout=30,\n)\nresponse.raise_for_status()\nprint(response.json())',
       javascript:
-        'const response = await fetch("https://gmvupup.top/v1/models", {\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n  },\n  signal: AbortSignal.timeout(30000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
+        'const response = await fetch("https://gmvupup.com/v1/models", {\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n  },\n  signal: AbortSignal.timeout(30000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
     },
     response:
       '{\n  "object": "list",\n  "data": [\n    {\n      "id": "gpt-image-2.6",\n      "object": "model"\n    }\n  ]\n}',
@@ -170,11 +170,11 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     ],
     models: ['gpt-image-2.6', 'nanobanana-2.1'],
     examples: {
-      curl: 'curl "https://gmvupup.top/v1/images/generations" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  --max-time 240 \\\n  -d \'{\n  "model": "gpt-image-2.6",\n  "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n  "n": 1,\n  "size": "1024x1024"\n}\'',
+      curl: 'curl "https://gmvupup.com/v1/images/generations" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  --max-time 240 \\\n  -d \'{\n  "model": "gpt-image-2.6",\n  "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n  "n": 1,\n  "size": "1024x1024"\n}\'',
       python:
-        'import os\nimport requests\n\nresponse = requests.post(\n    "https://gmvupup.top/v1/images/generations",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    json={\n      "model": "gpt-image-2.6",\n      "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n      "n": 1,\n      "size": "1024x1024"\n    },\n    timeout=240,\n)\nresponse.raise_for_status()\nprint(response.json())',
+        'import os\nimport requests\n\nresponse = requests.post(\n    "https://gmvupup.com/v1/images/generations",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    json={\n      "model": "gpt-image-2.6",\n      "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n      "n": 1,\n      "size": "1024x1024"\n    },\n    timeout=240,\n)\nresponse.raise_for_status()\nprint(response.json())',
       javascript:
-        'const response = await fetch("https://gmvupup.top/v1/images/generations", {\n  method: "POST",\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify({\n    "model": "gpt-image-2.6",\n    "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n    "n": 1,\n    "size": "1024x1024"\n  }),\n  signal: AbortSignal.timeout(240000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
+        'const response = await fetch("https://gmvupup.com/v1/images/generations", {\n  method: "POST",\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify({\n    "model": "gpt-image-2.6",\n    "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n    "n": 1,\n    "size": "1024x1024"\n  }),\n  signal: AbortSignal.timeout(240000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
     },
     fields: [
       {
@@ -233,11 +233,11 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     ],
     models: ['gpt-image-2.6', 'nanobanana-2.1'],
     examples: {
-      curl: 'curl "https://gmvupup.top/v1/images/edits" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  --max-time 240 \\\n  -F "model=gpt-image-2.6" \\\n  -F "image=@reference.png" \\\n  -F "prompt=Change the background to pale lavender. Keep the product unchanged." \\\n  -F "n=1"',
+      curl: 'curl "https://gmvupup.com/v1/images/edits" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  --max-time 240 \\\n  -F "model=gpt-image-2.6" \\\n  -F "image=@reference.png" \\\n  -F "prompt=Change the background to pale lavender. Keep the product unchanged." \\\n  -F "n=1"',
       python:
-        'import os\nimport requests\n\nwith open("reference.png", "rb") as image:\n    response = requests.post(\n        "https://gmvupup.top/v1/images/edits",\n        headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n        files={"image": ("reference.png", image, "image/png")},\n        data={\n            "model": "gpt-image-2.6",\n            "prompt": "Change the background to pale lavender.",\n            "n": "1",\n        },\n        timeout=240,\n    )\nresponse.raise_for_status()\nprint(response.json())',
+        'import os\nimport requests\n\nwith open("reference.png", "rb") as image:\n    response = requests.post(\n        "https://gmvupup.com/v1/images/edits",\n        headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n        files={"image": ("reference.png", image, "image/png")},\n        data={\n            "model": "gpt-image-2.6",\n            "prompt": "Change the background to pale lavender.",\n            "n": "1",\n        },\n        timeout=240,\n    )\nresponse.raise_for_status()\nprint(response.json())',
       javascript:
-        'import { readFile } from "node:fs/promises";\n\nconst form = new FormData();\nform.set("model", "gpt-image-2.6");\nform.set("image", new Blob([await readFile("reference.png")], {\n  type: "image/png",\n}), "reference.png");\nform.set("prompt", "Change the background to pale lavender.");\nform.set("n", "1");\nconst response = await fetch("https://gmvupup.top/v1/images/edits", {\n  method: "POST",\n  headers: { Authorization: "Bearer " + process.env.GMVUPUP_API_KEY },\n  body: form,\n  signal: AbortSignal.timeout(240000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
+        'import { readFile } from "node:fs/promises";\n\nconst form = new FormData();\nform.set("model", "gpt-image-2.6");\nform.set("image", new Blob([await readFile("reference.png")], {\n  type: "image/png",\n}), "reference.png");\nform.set("prompt", "Change the background to pale lavender.");\nform.set("n", "1");\nconst response = await fetch("https://gmvupup.com/v1/images/edits", {\n  method: "POST",\n  headers: { Authorization: "Bearer " + process.env.GMVUPUP_API_KEY },\n  body: form,\n  signal: AbortSignal.timeout(240000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
     },
     fields: [
       {
@@ -276,11 +276,11 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
       'The example uses deepseek-v4.1-flash with a non-streaming response. Store your key server-side and send messages in order.',
     ],
     examples: {
-      curl: 'curl "https://gmvupup.top/v1/chat/completions" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  --max-time 240 \\\n  -d \'{\n  "model": "deepseek-v4.1-flash",\n  "messages": [\n    {\n      "role": "user",\n      "content": "Write three short headlines for a new running shoe."\n    }\n  ],\n  "stream": false\n}\'',
+      curl: 'curl "https://gmvupup.com/v1/chat/completions" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  --max-time 240 \\\n  -d \'{\n  "model": "deepseek-v4.1-flash",\n  "messages": [\n    {\n      "role": "user",\n      "content": "Write three short headlines for a new running shoe."\n    }\n  ],\n  "stream": false\n}\'',
       python:
-        'import os\nimport requests\n\nresponse = requests.post(\n    "https://gmvupup.top/v1/chat/completions",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    json={\n      "model": "deepseek-v4.1-flash",\n      "messages": [\n        {\n          "role": "user",\n          "content": "Write three short headlines for a new running shoe."\n        }\n      ],\n      "stream": False\n    },\n    timeout=240,\n)\nresponse.raise_for_status()\nprint(response.json())',
+        'import os\nimport requests\n\nresponse = requests.post(\n    "https://gmvupup.com/v1/chat/completions",\n    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},\n    json={\n      "model": "deepseek-v4.1-flash",\n      "messages": [\n        {\n          "role": "user",\n          "content": "Write three short headlines for a new running shoe."\n        }\n      ],\n      "stream": False\n    },\n    timeout=240,\n)\nresponse.raise_for_status()\nprint(response.json())',
       javascript:
-        'const response = await fetch("https://gmvupup.top/v1/chat/completions", {\n  method: "POST",\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify({\n    "model": "deepseek-v4.1-flash",\n    "messages": [\n      {\n        "role": "user",\n        "content": "Write three short headlines for a new running shoe."\n      }\n    ],\n    "stream": false\n  }),\n  signal: AbortSignal.timeout(240000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
+        'const response = await fetch("https://gmvupup.com/v1/chat/completions", {\n  method: "POST",\n  headers: {\n    Authorization: "Bearer " + process.env.GMVUPUP_API_KEY,\n    "Content-Type": "application/json",\n  },\n  body: JSON.stringify({\n    "model": "deepseek-v4.1-flash",\n    "messages": [\n      {\n        "role": "user",\n        "content": "Write three short headlines for a new running shoe."\n      }\n    ],\n    "stream": false\n  }),\n  signal: AbortSignal.timeout(240000),\n});\nif (!response.ok) throw new Error("HTTP " + response.status);\nconsole.log(await response.json());',
     },
     fields: [
       {
@@ -363,7 +363,7 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     ],
     response: '{\n  "id": "task_YOUR_TASK_ID",\n  "status": "queued"\n}',
     followUp:
-      'curl "https://gmvupup.top/doubao/api/v3/contents/generations/tasks/$TASK_ID" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
+      'curl "https://gmvupup.com/doubao/api/v3/contents/generations/tasks/$TASK_ID" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY"',
     notes: [
       'Save the task ID from the JSON body. Poll about every 10 seconds while queued or running. When succeeded, read content.video_url. The x-oneapi-request-id header is for support.',
       'A timeout does not cancel an existing task. Check the saved task ID before considering another submission.',

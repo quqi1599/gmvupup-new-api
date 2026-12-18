@@ -58,7 +58,7 @@ beforeEach(() => {
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
   client.setQueryData(STATUS_QUERY_KEY, {
-    server_address: 'https://gmvupup.top',
+    server_address: 'https://gmvupup.com',
     price: 7.3,
     usd_exchange_rate: 7.3,
     quota_display_type: 'CNY',
@@ -130,7 +130,7 @@ it.each(['Python', 'TypeScript', 'JavaScript'])(
     )
     await user.click(screen.getByRole('tab', { name: language }))
     expect(document.body.textContent).toContain(
-      'https://gmvupup.top/v1beta/models/gemini-3.8-flash:generateContent'
+      'https://gmvupup.com/v1beta/models/gemini-3.8-flash:generateContent'
     )
     expect(document.body.textContent).toContain('Bearer ')
     expect(document.body.textContent).toContain('NEW_API_KEY')
@@ -156,7 +156,7 @@ it.each([
       />,
       { wrapper: Wrapper }
     )
-    expect(document.body.textContent).toContain(`https://gmvupup.top${path}`)
+    expect(document.body.textContent).toContain(`https://gmvupup.com${path}`)
     expect(document.body.textContent).toContain(resolution)
     expect(document.body.textContent).not.toContain('messages')
     expect(document.body.textContent).not.toContain('temperature')

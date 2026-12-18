@@ -105,7 +105,7 @@ export function GmvupupDocs(props: { topic: DocTopic }) {
       <meta name='description' content={t(data.summary)} />
       <link
         rel='canonical'
-        href={`https://gmvupup.top/docs${
+        href={`https://gmvupup.com/docs${
           props.topic === 'quick-start' ? '' : `/${props.topic}`
         }`}
       />
@@ -193,7 +193,7 @@ export function GmvupupDocs(props: { topic: DocTopic }) {
             )}
           </nav>
           <footer className='gmv-doc-footer'>
-            <span>GMVUPUP / gmvupup.top</span>
+            <span>GMVUPUP / gmvupup.com</span>
             <p>
               Frontend design and development by{' '}
               <a

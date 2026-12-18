@@ -125,7 +125,7 @@ function seedanceExampleBody(model: string) {
   }
 }
 
-const videoDocsUrl = `https://gmvupup.top${MODEL_API_ENDPOINTS.doubao.path}`
+const videoDocsUrl = `https://gmvupup.com${MODEL_API_ENDPOINTS.doubao.path}`
 const videoDocsBody = seedanceExampleBody('doubao-seedance-2.5')
 
 export const SEEDANCE_API_EXAMPLES = {

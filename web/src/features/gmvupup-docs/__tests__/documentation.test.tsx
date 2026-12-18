@@ -155,7 +155,7 @@ describe('GMVUPUP documentation', () => {
     await user.click(copy[0])
     const code = await navigator.clipboard.readText()
     expect(code).toContain(
-      "curl -sS --fail-with-body --max-time 30 'https://gmvupup.top/v1/models'"
+      "curl -sS --fail-with-body --max-time 30 'https://gmvupup.com/v1/models'"
     )
     expect(code).toContain('Authorization: Bearer $GMVUPUP_API_KEY')
   })
@@ -168,14 +168,14 @@ describe('GMVUPUP documentation', () => {
       expect(screen.getByRole('button', { name: 'Copied' })).toBeVisible()
     )
     const copied = await navigator.clipboard.readText()
-    expect(copied).toContain('https://gmvupup.top/v1/images/generations')
+    expect(copied).toContain('https://gmvupup.com/v1/images/generations')
     expect(copied).toContain(
-      'https://gmvupup.top/doubao/api/v3/contents/generations/tasks'
+      'https://gmvupup.com/doubao/api/v3/contents/generations/tasks'
     )
-    expect(copied).toContain('https://gmvupup.top/ali/api/v1/tasks/{task_id}')
+    expect(copied).toContain('https://gmvupup.com/ali/api/v1/tasks/{task_id}')
     expect(copied).toContain('content.video_url')
     expect(copied).toContain('x-oneapi-request-id')
-    expect(copied).toContain('GET https://gmvupup.top/v1/models')
+    expect(copied).toContain('GET https://gmvupup.com/v1/models')
     expect(copied).toContain('Never ask me to paste a key into chat')
     expect(copied).toContain('Ask me what to create.')
     expect(copied).not.toContain('/v1/v1/')
@@ -257,7 +257,7 @@ describe('GMVUPUP documentation', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Copied' })).toBeVisible()
     )
-    expect(await navigator.clipboard.readText()).toBe('https://gmvupup.top/v1')
+    expect(await navigator.clipboard.readText()).toBe('https://gmvupup.com/v1')
   })
   it('filters documentation and opens the matching topic with Enter', async () => {
     const user = userEvent.setup()
@@ -315,7 +315,7 @@ describe('GMVUPUP documentation', () => {
     )
     const copied = await navigator.clipboard.readText()
     expect(copied).toContain('"model": "nanobanana-2.1"')
-    expect(copied).toContain('https://gmvupup.top/v1/images/generations')
+    expect(copied).toContain('https://gmvupup.com/v1/images/generations')
     expect(copied).not.toContain('gpt-image-2.6')
   })
   it('copies the selected Seedance model using the installed JSON protocol', async () => {
@@ -422,7 +422,9 @@ describe('GMVUPUP documentation', () => {
     const spec = JSON.parse(
       readFileSync('public/gmvupup/docs/openapi.json', 'utf8')
     )
+    expect(API_BASE_URL).toBe('https://gmvupup.com/v1')
     expect(spec.servers).toEqual([{ url: new URL(API_BASE_URL).origin }])
+    expect(JSON.stringify(spec)).not.toMatch(/gmvupup\.top/i)
     expect(Object.keys(spec.paths).sort()).toEqual([
       '/doubao/api/v3/contents/generations/tasks',
       '/doubao/api/v3/contents/generations/tasks/{task_id}',
@@ -443,10 +445,13 @@ describe('GMVUPUP documentation', () => {
     const guide = readFileSync('public/gmvupup/docs/guide.md', 'utf8')
     expect(guide).toContain('/doubao/api/v3/contents/generations/tasks')
     expect(guide).toContain('x-oneapi-request-id')
+    expect(guide).toContain(API_BASE_URL)
+    expect(guide).not.toMatch(/gmvupup\.top/i)
     expect(guide).not.toContain('固定秒价')
     for (const page of Object.values(DOC_PAGES)) {
       for (const source of Object.values(page.examples ?? {})) {
         expect(source).not.toMatch(/agtoken\.(vip|online)/)
+        expect(source).not.toMatch(/gmvupup\.top/i)
         expect(source).not.toContain('/v1/v1/')
       }
     }
