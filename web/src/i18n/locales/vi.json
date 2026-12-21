@@ -8207,7 +8207,17 @@
     "Supports reasoning mode and tool calls through OpenAI Chat Completions.": "Hỗ trợ chế độ suy luận và gọi công cụ qua OpenAI Chat Completions.",
     "Supports the Gemini API and OpenAI Chat Completions.": "Hỗ trợ API Gemini và OpenAI Chat Completions.",
     "Text generation and multimodal understanding for scripts, storyboards and prompts.": "Tạo văn bản và hiểu dữ liệu đa phương thức để viết kịch bản, phân cảnh và câu lệnh.",
-    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "Tối đa 9 ảnh, 3 video và 3 đoạn âm thanh tham chiếu. Tổng thời lượng video tham chiếu tối đa 15 giây."
+    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "Tối đa 9 ảnh, 3 video và 3 đoạn âm thanh tham chiếu. Tổng thời lượng video tham chiếu tối đa 15 giây.",
+    "Find the right model for your product images, short videos and marketing copy.": "Tìm mô hình cho ảnh sản phẩm, video ngắn và nội dung tiếp thị.",
+    "Read the integration guide": "Xem hướng dẫn tích hợp",
+    "What are you making?": "Bạn muốn tạo gì?",
+    "Make product images": "Ảnh sản phẩm",
+    "Main images, scenes and product details": "Ảnh chính, ảnh bối cảnh và ảnh chi tiết",
+    "Short product videos": "Video ngắn về sản phẩm",
+    "Product demos, try-ons and social clips": "Video giới thiệu, thử đồ và video mạng xã hội",
+    "Marketing copy": "Viết nội dung tiếp thị",
+    "Product titles, selling points and scripts": "Tiêu đề sản phẩm, điểm nổi bật và kịch bản",
+    "Search by model name or use case": "Tìm theo tên mô hình hoặc mục đích"
   },
   "ZPay / Epay Gateway": "Cổng ZPay / Epay",
   "Use ZPay gateway": "Sử dụng cổng ZPay",

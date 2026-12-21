@@ -71,6 +71,47 @@ const seedanceSecondPriceModel: PricingModel = {
   ],
 }
 
+it('shows the two live HappyWan resolution rates from its Duoyuan channel', () => {
+  const previous = useSystemConfigStore.getState().config.currency
+  onTestFinished(() =>
+    useSystemConfigStore.getState().setConfig({ currency: previous })
+  )
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'CNY',
+      usdExchangeRate: 7.3,
+    },
+  })
+  const model: PricingModel = {
+    ...seedanceSecondPriceModel,
+    model_name: 'happywan',
+    billing_plugin_variants: [
+      {
+        plugin_key: 'alibaba',
+        plugin_name: 'Alibaba',
+        billing_expr: 'tier("480p", u("seconds") * 0.03972602739726027)',
+        billing_usage_schema: { seconds: { type: 'number', unit: 'second' } },
+      },
+      {
+        plugin_key: 'duoyuan_happywan',
+        plugin_name: 'HappyWan',
+        billing_expr:
+          'u("resolution") == "720p" ? tier("720p", u("seconds") * 0.07945205479452055) : tier("480p", u("seconds") * 0.03972602739726027)',
+        billing_usage_schema: {
+          seconds: { type: 'number', unit: 'second' },
+          resolution: { enum: ['480p', '720p'] },
+        },
+      },
+    ],
+  }
+  render(<ModelCard model={model} onClick={vi.fn()} />)
+  expect(screen.getByText('480P')).toBeVisible()
+  expect(screen.getByText('720P')).toBeVisible()
+  expect(screen.getByText('¥0.29')).toBeVisible()
+  expect(screen.getByText('¥0.58')).toBeVisible()
+})
+
 it('shows Seedance second estimates across cards, cells and details while retaining reference-video and group prices', async () => {
   i18next.addResourceBundle('zhCN', 'translation', zhLocale.translation)
   onTestFinished(() => {

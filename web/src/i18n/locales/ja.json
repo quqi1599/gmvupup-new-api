@@ -8207,7 +8207,17 @@
     "Supports reasoning mode and tool calls through OpenAI Chat Completions.": "OpenAI Chat Completionsで推論モードとツール呼び出しに対応します。",
     "Supports the Gemini API and OpenAI Chat Completions.": "Gemini APIとOpenAI Chat Completionsに対応します。",
     "Text generation and multimodal understanding for scripts, storyboards and prompts.": "スクリプト、絵コンテ、プロンプト向けのテキスト生成とマルチモーダル理解に対応します。",
-    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "画像9枚、参照動画3本、参照音声3件まで。参照動画は合計15秒までです。"
+    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "画像9枚、参照動画3本、参照音声3件まで。参照動画は合計15秒までです。",
+    "Find the right model for your product images, short videos and marketing copy.": "商品画像やショート動画、販促コピーに合うモデルを探せます。",
+    "Read the integration guide": "導入ガイドを見る",
+    "What are you making?": "何を作りますか？",
+    "Make product images": "商品画像",
+    "Main images, scenes and product details": "メイン画像・使用シーン・詳細画像",
+    "Short product videos": "商品ショート動画",
+    "Product demos, try-ons and social clips": "商品紹介・試着・SNS向け動画",
+    "Marketing copy": "販促コピー",
+    "Product titles, selling points and scripts": "商品名・アピールポイント・台本",
+    "Search by model name or use case": "モデル名または用途で検索"
   },
   "ZPay / Epay Gateway": "ZPay / Epay ゲートウェイ",
   "Use ZPay gateway": "ZPay ゲートウェイを使用",

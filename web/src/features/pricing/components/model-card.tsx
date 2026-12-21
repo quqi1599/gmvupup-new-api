@@ -286,7 +286,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         </div>
         <div className='min-w-0 flex-1'>
           <h3
-            className='line-clamp-2 font-mono text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]'
+            className='line-clamp-2 text-base leading-snug font-semibold [overflow-wrap:anywhere]'
             title={getCustomerModelName(props.model)}
           >
             {getCustomerModelName(props.model)}
@@ -314,7 +314,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             aria-label={t('Tags')}
             className='text-muted-foreground flex min-w-0 items-baseline gap-1.5 text-xs'
           >
-            <span className='shrink-0'>{t('Tags')}</span>
+            <span className='sr-only'>{t('Tags')}</span>
             <span className='truncate' title={tags.join(', ')}>
               {tags.slice(0, 2).join(', ')}
             </span>
@@ -331,10 +331,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           className={cn(
             'flex min-w-0 flex-col gap-2',
             videoPricing &&
-              'border-border rounded-lg border bg-amber-50/55 p-3 dark:bg-amber-950/15',
+              'border-border rounded-lg border bg-violet-50/70 p-3 dark:bg-violet-500/10',
             !isTokenBased &&
               fixedPriceUnit === 'image' &&
-              'border-border rounded-lg border bg-blue-50/55 p-3 dark:bg-blue-950/15'
+              'border-border rounded-lg border bg-violet-50/70 p-3 dark:bg-violet-500/10'
           )}
         >
           {videoPricing ? (
@@ -425,7 +425,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           className='border-border/60 border-t pt-2'
         >
           <Button
-            variant='ghost'
+            variant='outline'
             size='sm'
             onClick={() => props.onClick(props.model.model_name || '')}
           >

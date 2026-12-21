@@ -8207,7 +8207,17 @@
     "Supports reasoning mode and tool calls through OpenAI Chat Completions.": "Режим рассуждения и вызов инструментов через OpenAI Chat Completions.",
     "Supports the Gemini API and OpenAI Chat Completions.": "Поддержка API Gemini и OpenAI Chat Completions.",
     "Text generation and multimodal understanding for scripts, storyboards and prompts.": "Генерация текста и мультимодальный анализ для сценариев, раскадровок и промптов.",
-    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "До 9 изображений, 3 видеообразцов и 3 аудиофрагментов. Общая длительность видеообразцов — до 15 секунд."
+    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "До 9 изображений, 3 видеообразцов и 3 аудиофрагментов. Общая длительность видеообразцов — до 15 секунд.",
+    "Find the right model for your product images, short videos and marketing copy.": "Выберите модель для изображений товаров, коротких видео и рекламных текстов.",
+    "Read the integration guide": "Открыть руководство по подключению",
+    "What are you making?": "Что вы хотите создать?",
+    "Make product images": "Изображения товаров",
+    "Main images, scenes and product details": "Главное фото, сцены и детали товара",
+    "Short product videos": "Короткие видео о товарах",
+    "Product demos, try-ons and social clips": "Демонстрации, примерки и ролики для соцсетей",
+    "Marketing copy": "Рекламные тексты",
+    "Product titles, selling points and scripts": "Названия, преимущества и сценарии",
+    "Search by model name or use case": "Поиск по названию модели или задаче"
   },
   "ZPay / Epay Gateway": "Шлюз ZPay / Epay",
   "Use ZPay gateway": "Использовать шлюз ZPay",

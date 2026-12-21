@@ -61,6 +61,7 @@ export interface PricingToolbarProps {
   sortBy: string
   onSortChange: (value: string) => void
   tokenUnit: TokenUnit
+  showTokenUnit?: boolean
   onTokenUnitChange: (value: TokenUnit) => void
   showRechargePrice: boolean
   onRechargePriceChange: (value: boolean) => void
@@ -88,7 +89,7 @@ export interface PricingToolbarProps {
 
 export function PricingToolbar(props: PricingToolbarProps) {
   const { t } = useTranslation()
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const sortLabels = getSortLabels(t)
   const sortEntries = Object.entries(sortLabels)
   const sortGroups = [
@@ -110,8 +111,8 @@ export function PricingToolbar(props: PricingToolbarProps) {
             type='button'
             variant='outline'
             size='sm'
-            onClick={() => setMobileFiltersOpen(true)}
-            className='gap-1.5 xl:hidden'
+            onClick={() => setFiltersOpen(true)}
+            className='gap-1.5'
           >
             <Filter className='size-4' />
             {t('Filter')}
@@ -151,20 +152,22 @@ export function PricingToolbar(props: PricingToolbarProps) {
             <ToggleGroupItem value='standard'>{t('Standard')}</ToggleGroupItem>
             <ToggleGroupItem value='recharge'>{t('Recharge')}</ToggleGroupItem>
           </ToggleGroup>
-          <ToggleGroup
-            value={[props.tokenUnit]}
-            onValueChange={(values) => {
-              if (values[0] === 'M' || values[0] === 'K') {
-                props.onTokenUnitChange(values[0])
-              }
-            }}
-            variant='outline'
-            size='sm'
-            aria-label={t('Token unit')}
-          >
-            <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
-            <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
-          </ToggleGroup>
+          {props.showTokenUnit !== false && (
+            <ToggleGroup
+              value={[props.tokenUnit]}
+              onValueChange={(values) => {
+                if (values[0] === 'M' || values[0] === 'K') {
+                  props.onTokenUnitChange(values[0])
+                }
+              }}
+              variant='outline'
+              size='sm'
+              aria-label={t('Token unit')}
+            >
+              <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
+              <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
+            </ToggleGroup>
+          )}
 
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger
@@ -213,7 +216,7 @@ export function PricingToolbar(props: PricingToolbarProps) {
         </div>
       </div>
 
-      <Sheet open={mobileFiltersOpen} onOpenChange={setMobileFiltersOpen}>
+      <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
         <SheetContent
           side='left'
           className={sideDrawerContentClassName('sm:max-w-md')}

@@ -59,6 +59,13 @@ export function withCatalogPricing(model: PricingModel): PricingModel {
       return { ...task, billing_plugin_variants: [variant] }
     }
   }
+  if (model.model_name === 'happywan') {
+    // HappyWan is sold through the Duoyuan channel in this catalog.
+    const duoyuan = model.billing_plugin_variants?.find(
+      (item) => item.plugin_key === 'duoyuan_happywan'
+    )
+    if (duoyuan) return withPluginPricing(model, duoyuan)
+  }
   return withBasePricing(model)
 }
 
@@ -201,6 +208,15 @@ export function getVideoSecondPricing(
     return rows.length ? { rows, extraImagePrice } : null
   }
   const rows = getVideoResolutionPrices(model, options)
+  if (rows && model.model_name === 'happywan') {
+    return {
+      rows: rows
+        .map((row) => ({ ...row, resolution: row.resolution.toUpperCase() }))
+        .sort(
+          (a, b) => parseInt(a.resolution, 10) - parseInt(b.resolution, 10)
+        ),
+    }
+  }
   return rows ? { rows } : null
 }
 

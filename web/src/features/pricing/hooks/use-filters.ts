@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useSearch } from '@tanstack/react-router'
 import { useMemo, useCallback, useState } from 'react'
 
+import { getModelCategory } from '@/features/gmvupup-console/model-category'
 import { selectCustomerModels } from '@/features/gmvupup/customer-models'
 import { useDebounce } from '@/hooks/use-debounce'
 
@@ -34,7 +35,10 @@ import {
 import { filterAndSortModels, extractAllTags } from '../lib/filters'
 import type { ModelOrder, PricingModel, TokenUnit } from '../types'
 
+type CatalogCategory = 'image' | 'video' | 'text'
+
 type FilterState = {
+  category?: CatalogCategory
   search?: string
   sort?: string
   vendor?: string
@@ -58,6 +62,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const search = useSearch({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
+    category: search.category,
     sort: search.sort,
     vendor: search.vendor,
     group: search.group,
@@ -69,6 +74,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     rechargePrice: search.rechargePrice,
   }))
 
+  const category = filterState.category
   const searchInput = filterState.search || ''
   const debouncedSearchInput = useDebounce(searchInput, 200)
   const sortBy = filterState.sort || SORT_OPTIONS.RECOMMENDED
@@ -94,6 +100,10 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     })
   }, [])
 
+  const setCategory = useCallback(
+    (value: CatalogCategory | undefined) => updateFilters({ category: value }),
+    [updateFilters]
+  )
   const setSearchInput = useCallback(
     (v: string) => updateFilters({ search: v || undefined }),
     [updateFilters]
@@ -159,7 +169,10 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   const filteredModels = useMemo(() => {
     if (customerModels.length === 0) return []
 
-    return filterAndSortModels(customerModels, {
+    const matchingModels = category
+      ? customerModels.filter((model) => getModelCategory(model) === category)
+      : customerModels
+    return filterAndSortModels(matchingModels, {
       search: debouncedSearchInput,
       vendor: vendorFilter,
       group: groupFilter,
@@ -170,6 +183,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
       modelOrder,
     })
   }, [
+    category,
     customerModels,
     modelOrder,
     debouncedSearchInput,
@@ -216,6 +230,8 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
   }, [updateFilters])
 
   return {
+    category,
+    setCategory,
     searchInput,
     sortBy,
     vendorFilter,

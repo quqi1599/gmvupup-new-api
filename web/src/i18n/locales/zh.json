@@ -8207,7 +8207,17 @@
     "Supports reasoning mode and tool calls through OpenAI Chat Completions.": "通过 OpenAI Chat Completions 接口提供思考模式和工具调用。",
     "Supports the Gemini API and OpenAI Chat Completions.": "支持 Gemini 原生接口和 OpenAI Chat Completions 接口。",
     "Text generation and multimodal understanding for scripts, storyboards and prompts.": "支持文本生成和多模态理解，适合编写脚本、分镜和提示词。",
-    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "最多 9 张输入图片、3 个参考视频和 3 段参考音频。参考视频总时长最多 15 秒。"
+    "Up to 9 images, 3 reference videos and 3 reference audio clips. Reference videos total up to 15 seconds.": "最多 9 张输入图片、3 个参考视频和 3 段参考音频。参考视频总时长最多 15 秒。",
+    "Find the right model for your product images, short videos and marketing copy.": "按手头的电商任务找模型，制作商品图、带货短视频和营销文案。",
+    "Read the integration guide": "查看接入指南",
+    "What are you making?": "你想做什么？",
+    "Make product images": "做商品图",
+    "Main images, scenes and product details": "主图、场景图、详情图",
+    "Short product videos": "做短视频",
+    "Product demos, try-ons and social clips": "商品展示、试穿、带货短片",
+    "Marketing copy": "写营销文案",
+    "Product titles, selling points and scripts": "商品标题、卖点、口播脚本",
+    "Search by model name or use case": "搜索模型名或用途"
   },
   "ZPay / Epay Gateway": "ZPay / 易支付网关",
   "Use ZPay gateway": "使用 ZPay 网关",
