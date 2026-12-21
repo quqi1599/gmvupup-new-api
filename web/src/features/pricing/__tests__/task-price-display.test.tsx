@@ -105,11 +105,39 @@ it('shows the two live HappyWan resolution rates from its Duoyuan channel', () =
       },
     ],
   }
-  render(<ModelCard model={model} onClick={vi.fn()} />)
-  expect(screen.getByText('480P')).toBeVisible()
-  expect(screen.getByText('720P')).toBeVisible()
-  expect(screen.getByText('¥0.29')).toBeVisible()
-  expect(screen.getByText('¥0.58')).toBeVisible()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  clients.push(client)
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { data: { groups: [] } } })
+  render(
+    <QueryClientProvider client={client}>
+      <article aria-label='catalog card'>
+        <ModelCard model={model} onClick={vi.fn()} />
+      </article>
+      <article aria-label='model details'>
+        <ModelDetailsContent
+          model={model}
+          groupRatio={{ default: 1 }}
+          usableGroup={{ default: { desc: 'Default', ratio: 1 } }}
+          autoGroups={[]}
+          endpointMap={{}}
+          priceRate={7.3}
+          usdExchangeRate={7.3}
+          tokenUnit='M'
+        />
+      </article>
+    </QueryClientProvider>
+  )
+  const card = within(screen.getByRole('article', { name: 'catalog card' }))
+  const details = within(screen.getByRole('article', { name: 'model details' }))
+  for (const text of ['480P', '720P', '¥0.29', '¥0.58']) {
+    expect(card.getByText(text)).toBeVisible()
+    expect(details.getAllByText(text)[0]).toBeVisible()
+  }
+  expect(
+    details.queryByRole('tab', { name: /Alibaba/ })
+  ).not.toBeInTheDocument()
 })
 
 it('shows Seedance second estimates across cards, cells and details while retaining reference-video and group prices', async () => {

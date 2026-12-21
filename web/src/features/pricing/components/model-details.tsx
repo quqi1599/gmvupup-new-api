@@ -103,6 +103,7 @@ import { getTaskPricingDisplayTiers } from '../lib/task-matrix-display'
 import {
   hasSimpleTaskPricing,
   getVideoSecondPricing,
+  withCatalogPricing,
   taskPriceLabel,
   taskUsageUnitLabel,
   taskTierConditions,
@@ -1572,7 +1573,14 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
   const showRechargePrice = props.showRechargePrice ?? false
   // The group pricing tabs list a model-level base price beside the plugin
   // prices.
-  const baseModel = useMemo(() => withBasePricing(props.model), [props.model])
+  const isHappyWan = props.model.model_name === 'happywan'
+  const baseModel = useMemo(
+    () =>
+      isHappyWan
+        ? withCatalogPricing(props.model)
+        : withBasePricing(props.model),
+    [isHappyWan, props.model]
+  )
   const videoPricing = getVideoSecondPricing(baseModel, {
     tokenUnit: props.tokenUnit,
     showRechargePrice,
@@ -1643,7 +1651,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
               />
             )}
             <GroupPricingSection
-              model={props.model}
+              model={isHappyWan ? baseModel : props.model}
               groupRatio={props.groupRatio}
               usableGroup={props.usableGroup}
               autoGroups={props.autoGroups}
