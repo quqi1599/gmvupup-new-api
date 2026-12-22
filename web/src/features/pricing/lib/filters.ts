@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { TFunction } from 'i18next'
+
 import { getCustomerModelSearchNames } from '@/features/gmvupup/customer-models'
 
 import {
@@ -37,6 +39,7 @@ import {
   hasTaskUsageSchema,
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
+import { getMerchantGuide } from './merchant-guide'
 import { isTokenBasedModel } from './model-helpers'
 import { calculateTokenPrice } from './price'
 import { withCatalogPricing } from './task-price-display'
@@ -50,18 +53,23 @@ import { withCatalogPricing } from './task-price-display'
  */
 export function filterBySearch(
   models: PricingModel[],
-  query: string
+  query: string,
+  t?: TFunction
 ): PricingModel[] {
   if (!query) return models
 
-  const lowerQuery = query.toLowerCase()
-  return models.filter(
-    (m) =>
+  const lowerQuery = query.trim().toLowerCase()
+  return models.filter((m) => {
+    const guide = t ? getMerchantGuide(m, t) : null
+    return (
+      guide?.title.toLowerCase().includes(lowerQuery) ||
+      guide?.description.toLowerCase().includes(lowerQuery) ||
       getCustomerModelSearchNames(m).toLowerCase().includes(lowerQuery) ||
       m.description?.toLowerCase().includes(lowerQuery) ||
       m.tags?.toLowerCase().includes(lowerQuery) ||
       m.vendor_name?.toLowerCase().includes(lowerQuery)
-  )
+    )
+  })
 }
 
 /**
@@ -267,6 +275,7 @@ export function filterAndSortModels(
   models: PricingModel[],
   filters: {
     search: string
+    t?: TFunction
     vendor: string
     group: string
     quotaType: string
@@ -276,7 +285,7 @@ export function filterAndSortModels(
     modelOrder?: ModelOrder
   }
 ): PricingModel[] {
-  let result = filterBySearch(models, filters.search)
+  let result = filterBySearch(models, filters.search, filters.t)
   result = filterByVendor(result, filters.vendor)
   result = filterByGroup(result, filters.group)
   result = filterByQuotaType(result, filters.quotaType)

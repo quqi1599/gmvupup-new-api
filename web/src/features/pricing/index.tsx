@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, Clapperboard, Image, Type } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -25,6 +25,7 @@ import { ErrorState as PricingErrorState } from '@/components/error-state'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 
 import {
@@ -43,32 +44,27 @@ import { usePricingData } from './hooks/use-pricing-data'
 const creativeTasks = [
   {
     category: 'image',
-    icon: Image,
     title: 'Make product images',
-    description: 'Main images, scenes and product details',
-    iconClass:
-      'bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200',
+    description: 'Listing images and posters',
+    background: 'bg-[#fae6c8]',
   },
   {
     category: 'video',
-    icon: Clapperboard,
     title: 'Short product videos',
-    description: 'Product demos, try-ons and social clips',
-    iconClass:
-      'bg-orange-100 text-orange-900 dark:bg-orange-500/20 dark:text-orange-200',
+    description: 'Demos and short ads',
+    background: 'bg-[#e2dcf9]',
   },
   {
     category: 'text',
-    icon: Type,
     title: 'Marketing copy',
-    description: 'Product titles, selling points and scripts',
-    iconClass:
-      'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200',
+    description: 'Titles, benefits and scripts',
+    background: 'bg-[#e2ecdd]',
   },
 ] as const
 
 export function Pricing() {
   const { t } = useTranslation()
+  const [budget, setBudget] = useState({ image: 10, video: 10 })
   const [selectedModelName, setSelectedModelName] = useState<string | null>(
     null
   )
@@ -84,7 +80,6 @@ export function Pricing() {
     isLoading,
     error,
     refetch,
-    currencyLabel,
     priceRate,
     usdExchangeRate,
   } = usePricingData()
@@ -164,6 +159,9 @@ export function Pricing() {
       return (
         <ModelCardGrid
           models={filteredModels}
+          quantity={
+            category === 'video' || category === 'image' ? budget[category] : 10
+          }
           onModelClick={handleModelClick}
           priceRate={priceRate}
           usdExchangeRate={usdExchangeRate}
@@ -212,156 +210,172 @@ export function Pricing() {
 
   return (
     <PublicLayout showMainContainer={false}>
-      <PageTransition className='mx-auto w-full max-w-[1440px] px-4 pt-20 pb-10 sm:px-6 sm:pt-24 xl:px-8'>
-        <header className='relative isolate overflow-hidden rounded-2xl border border-violet-200/80 bg-[#f4f0fb] dark:border-violet-400/25 dark:bg-[#21192f]'>
-          <div className='relative z-10 px-5 py-6 sm:px-8 sm:py-8 md:max-w-[68%]'>
-            <h1 className='text-foreground text-3xl leading-tight font-semibold tracking-tight sm:text-4xl'>
-              {t('Model Square')}
-            </h1>
-            <p className='text-foreground/75 mt-2 max-w-xl text-sm leading-relaxed sm:text-base'>
-              {t(
-                'Find the right model for your product images, short videos and marketing copy.'
-              )}
-            </p>
-            <Link
-              to='/docs'
-              className='focus-visible:ring-ring mt-3 inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-violet-800 underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none dark:text-violet-200'
-            >
-              {t('Read the integration guide')}
-              <ArrowUpRight aria-hidden='true' className='size-3.5' />
-            </Link>
-          </div>
-          <div
-            aria-hidden='true'
-            className='pointer-events-none absolute inset-y-0 right-0 hidden w-[37%] md:block'
-          >
-            <img
-              src='/gmvupup/creative-sneaker.webp'
-              alt=''
-              width={1254}
-              height={1254}
-              className='size-full [mask-image:linear-gradient(to_right,transparent,black_25%)] object-cover object-[50%_46%]'
-            />
-          </div>
-        </header>
-
-        <section
-          aria-labelledby='creative-task-title'
-          className='mt-5 space-y-2.5 sm:mt-7'
-        >
-          <h2 id='creative-task-title' className='text-base font-semibold'>
-            {t('What are you making?')}
-          </h2>
-          <div className='grid grid-cols-3 gap-2 sm:gap-3'>
-            {creativeTasks.map((task) => {
-              const Icon = task.icon
-              const active = category === task.category
-              return (
-                <button
-                  key={task.category}
-                  type='button'
-                  aria-pressed={active}
-                  onClick={() =>
-                    setCategory(active ? undefined : task.category)
-                  }
-                  className={cn(
-                    'focus-visible:ring-ring flex min-w-0 flex-col items-start gap-2 rounded-xl border p-2.5 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none sm:flex-row sm:items-center sm:gap-3 sm:p-4',
-                    active
-                      ? 'border-violet-500 bg-violet-50 dark:border-violet-400 dark:bg-violet-400/15'
-                      : 'bg-card hover:bg-muted/60'
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10',
-                      task.iconClass
-                    )}
-                  >
-                    <Icon
-                      aria-hidden='true'
-                      className='size-[17px] sm:size-5'
-                    />
-                  </span>
-                  <span className='min-w-0'>
-                    <span className='block text-xs leading-tight font-semibold break-words sm:text-sm'>
-                      {t(task.title)}
-                    </span>
-                    <span className='text-muted-foreground mt-1 hidden text-xs leading-5 sm:block'>
-                      {t(task.description)}
-                    </span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-
-        <main className='mt-6 min-w-0 space-y-3 sm:mt-8 sm:space-y-4'>
-          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-            <h2 className='text-xl font-semibold tracking-tight'>
-              {t(
-                creativeTasks.find((task) => task.category === category)
-                  ?.title ?? 'All models'
-              )}
-            </h2>
-            {category && (
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                onClick={() => setCategory(undefined)}
-              >
-                {t('All models')}
-              </Button>
-            )}
-            <p className='text-muted-foreground text-xs sm:ms-auto'>
-              {t('All prices are in {{currency}}.', {
-                currency:
-                  currencyLabel === 'CNY'
-                    ? t('Chinese yuan (CNY/RMB)')
-                    : currencyLabel,
-              })}
-            </p>
-          </div>
+      <PageTransition className='mx-auto w-full max-w-[1344px] px-4 pt-20 pb-12 sm:px-6 sm:pt-24 xl:px-8'>
+        <header className='mb-5 flex flex-wrap items-center gap-3 sm:mb-6 sm:gap-5'>
+          <h1 className='text-[26px] leading-tight font-bold tracking-tight sm:text-[32px]'>
+            {t('Model Square')}
+          </h1>
           <SearchBar
             value={searchInput}
             onChange={setSearchInput}
             onClear={clearSearch}
             placeholder={t('Search by model name or use case')}
-            className='max-w-2xl'
+            className='order-last w-full sm:order-none sm:ms-auto sm:w-[min(40%,380px)]'
           />
-          <PricingToolbar
-            filteredCount={filteredModels.length}
-            showTokenUnit={category !== 'image' && category !== 'video'}
-            totalCount={customerModels.length}
-            sortBy={sortBy}
-            onSortChange={setSortBy}
-            tokenUnit={tokenUnit}
-            onTokenUnitChange={setTokenUnit}
-            showRechargePrice={showRechargePrice}
-            onRechargePriceChange={setShowRechargePrice}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            quotaTypeFilter={quotaTypeFilter}
-            endpointTypeFilter={endpointTypeFilter}
-            vendorFilter={vendorFilter}
-            groupFilter={groupFilter}
-            tagFilter={tagFilter}
-            onQuotaTypeChange={setQuotaTypeFilter}
-            onEndpointTypeChange={setEndpointTypeFilter}
-            onVendorChange={setVendorFilter}
-            onGroupChange={setGroupFilter}
-            onTagChange={setTagFilter}
-            vendors={vendors || []}
-            groups={availableGroups}
-            groupRatios={groupRatio}
-            tags={availableTags}
-            models={customerModels}
-            hasActiveFilters={hasActiveFilters}
-            activeFilterCount={activeFilterCount}
-            onClearFilters={clearFilters}
-          />
+          <Link
+            to='/docs'
+            className='text-foreground/80 focus-visible:ring-ring bg-background hover:bg-muted ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none sm:ms-0'
+          >
+            <BookOpen aria-hidden='true' className='size-4' />
+            {t('Read the integration guide')}
+          </Link>
+        </header>
 
+        <section
+          aria-label={t('What are you making?')}
+          className='grid grid-cols-3 gap-2.5 sm:gap-4'
+        >
+          {creativeTasks.map((task) => {
+            const active = category === task.category
+            return (
+              <Button
+                key={task.category}
+                type='button'
+                variant='ghost'
+                aria-pressed={active}
+                onClick={() => setCategory(active ? undefined : task.category)}
+                className={cn(
+                  'group/task relative isolate h-auto min-w-0 flex-col justify-end gap-0 overflow-hidden rounded-2xl border-0 px-1 pt-20 pb-2.5 text-center whitespace-normal text-[#191820] shadow-none transition-shadow hover:text-[#191820] sm:aspect-[2.45] sm:min-h-[130px] sm:items-start sm:justify-center sm:px-5 sm:py-4 sm:text-start lg:px-6',
+                  task.background,
+                  active
+                    ? 'ring-2 ring-violet-600 ring-offset-2 ring-offset-background dark:ring-violet-300'
+                    : 'hover:shadow-md'
+                )}
+              >
+                <img
+                  src={`/gmvupup/catalog-${task.category}.jpg`}
+                  alt=''
+                  width={1000}
+                  height={400}
+                  className='absolute inset-x-0 top-0 -z-10 h-20 w-full [mask-image:linear-gradient(black_85%,transparent)] object-cover object-[97%_50%] motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover/task:scale-[1.035] sm:h-full sm:[mask-image:none] sm:object-[44%_50%]'
+                />
+                <span className='text-[13px] leading-snug font-bold tracking-tight sm:max-w-[54%] sm:text-lg lg:text-[22px]'>
+                  {t(task.title)}
+                </span>
+                <span className='mt-1.5 hidden max-w-[55%] text-[13px] leading-5 font-normal text-black/70 lg:block'>
+                  {t(task.description)}
+                </span>
+                <span
+                  className={cn(
+                    'mt-4 hidden size-7 items-center justify-center rounded-full bg-white/80 sm:inline-flex',
+                    active &&
+                      'absolute top-1.5 right-1.5 mt-0 inline-flex size-5 bg-violet-700 text-white sm:static sm:mt-4 sm:size-7'
+                  )}
+                >
+                  {active ? (
+                    <Check className='size-3.5' aria-hidden />
+                  ) : (
+                    <ArrowUpRight className='size-4' aria-hidden />
+                  )}
+                </span>
+              </Button>
+            )
+          })}
+        </section>
+        <main className='mt-6 min-w-0 space-y-4 sm:mt-8 sm:space-y-5'>
+          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+            <div className='flex items-center gap-2.5'>
+              <h2 className='text-lg font-semibold tracking-tight sm:text-xl'>
+                {t(
+                  creativeTasks.find((task) => task.category === category)
+                    ?.title ?? 'All models'
+                )}
+              </h2>
+              <span
+                className='text-muted-foreground text-sm tabular-nums'
+                aria-live='polite'
+              >
+                {filteredModels.length}
+              </span>
+              {category && (
+                <Button
+                  type='button'
+                  variant='link'
+                  size='sm'
+                  className='h-8 px-1 text-violet-700 dark:text-violet-300'
+                  onClick={() => setCategory(undefined)}
+                >
+                  {t('All models')}
+                </Button>
+              )}
+            </div>
+            <PricingToolbar
+              showTokenUnit={category !== 'image' && category !== 'video'}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              tokenUnit={tokenUnit}
+              onTokenUnitChange={setTokenUnit}
+              showRechargePrice={showRechargePrice}
+              onRechargePriceChange={setShowRechargePrice}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              quotaTypeFilter={quotaTypeFilter}
+              endpointTypeFilter={endpointTypeFilter}
+              vendorFilter={vendorFilter}
+              groupFilter={groupFilter}
+              tagFilter={tagFilter}
+              onQuotaTypeChange={setQuotaTypeFilter}
+              onEndpointTypeChange={setEndpointTypeFilter}
+              onVendorChange={setVendorFilter}
+              onGroupChange={setGroupFilter}
+              onTagChange={setTagFilter}
+              vendors={vendors || []}
+              groups={availableGroups}
+              groupRatios={groupRatio}
+              tags={availableTags}
+              models={customerModels}
+              hasActiveFilters={hasActiveFilters}
+              activeFilterCount={activeFilterCount}
+              onClearFilters={clearFilters}
+            />
+          </div>
+          {(category === 'video' || category === 'image') &&
+            viewMode === VIEW_MODES.CARD &&
+            filteredModels.length > 0 && (
+              <div className='flex flex-wrap items-center gap-3 text-sm'>
+                <span className='font-medium'>{t('Estimated cost')}</span>
+                <ToggleGroup
+                  aria-label={t('Estimated cost')}
+                  variant='outline'
+                  value={[String(budget[category])]}
+                  onValueChange={(values) => {
+                    if (values.length > 0) {
+                      setBudget((previous) => ({
+                        ...previous,
+                        [category]: Number(values[0]),
+                      }))
+                    }
+                  }}
+                >
+                  {(category === 'video' ? [5, 10, 15] : [1, 10, 100]).map(
+                    (amount) => (
+                      <ToggleGroupItem
+                        key={amount}
+                        value={String(amount)}
+                        className='min-w-16 px-3 aria-pressed:bg-violet-100 aria-pressed:text-violet-900 dark:aria-pressed:bg-violet-900 dark:aria-pressed:text-violet-100'
+                      >
+                        {category === 'video' &&
+                          t('{{amount}} seconds', { amount })}
+                        {category === 'image' &&
+                          (amount === 1
+                            ? t('1 image')
+                            : t('{{amount}} images', { amount }))}
+                      </ToggleGroupItem>
+                    )
+                  )}
+                </ToggleGroup>
+              </div>
+            )}
           {renderPricingContent()}
         </main>
 

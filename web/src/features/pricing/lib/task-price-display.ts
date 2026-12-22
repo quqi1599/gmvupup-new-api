@@ -69,7 +69,7 @@ export function withCatalogPricing(model: PricingModel): PricingModel {
   return withBasePricing(model)
 }
 
-function getSeedanceSecondRates(priced: PricingModel) {
+export function getSeedanceSecondRates(priced: PricingModel) {
   if (priced.billing_mode !== 'tiered_expr') return null
   const schema = priced.billing_usage_schema
   const expression = splitBillingExprAndRequestRules(priced.billing_expr || '')
@@ -213,7 +213,9 @@ export function getVideoSecondPricing(
       rows: rows
         .map((row) => ({ ...row, resolution: row.resolution.toUpperCase() }))
         .sort(
-          (a, b) => parseInt(a.resolution, 10) - parseInt(b.resolution, 10)
+          (a, b) =>
+            Number.parseInt(a.resolution, 10) -
+            Number.parseInt(b.resolution, 10)
         ),
     }
   }

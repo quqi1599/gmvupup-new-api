@@ -42,6 +42,7 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
+import { getMerchantGuide } from '../lib/merchant-guide'
 import { getFixedPriceUnit, isTokenBasedModel } from '../lib/model-helpers'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import {
@@ -51,12 +52,14 @@ import {
   taskUsageUnitLabel,
 } from '../lib/task-price-display'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
+import { MerchantCard } from './merchant-card'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelPerfBadge, type ModelPerfBadgeData } from './model-perf-badge'
 import { VideoResolutionPrices } from './video-resolution-prices'
 
 export interface ModelCardProps {
   model: PricingModel
+  quantity?: number
   onClick: (modelName: string) => void
   priceRate?: number
   usdExchangeRate?: number
@@ -118,9 +121,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     [model, dynamicPriceOptions, currency]
   )
   const videoPricing = getVideoSecondPricing(model, dynamicPriceOptions)
+  const guide = getMerchantGuide(props.model, t)
   let priceSummary: ReactNode
   if (videoPricing) {
-    priceSummary = <VideoResolutionPrices {...videoPricing} tiles />
+    priceSummary = guide ? null : (
+      <VideoResolutionPrices {...videoPricing} tiles />
+    )
   } else if (dynamicSummary) {
     const cacheReadEntries = dynamicSummary.secondaryEntries.filter(
       (entry) => entry.field === 'cacheReadPrice' && entry.unit === 'token'
@@ -258,7 +264,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   } else {
     priceSummary = (
       <div className='col-span-full flex min-w-0 flex-col gap-1'>
-        <span className='font-mono text-sm font-semibold tabular-nums'>
+        <span className='text-lg font-semibold tabular-nums'>
           {formatRequestPrice(
             model,
             showRechargePrice,
@@ -272,6 +278,21 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           </span>
         </span>
       </div>
+    )
+  }
+
+  if (guide) {
+    return (
+      <MerchantCard
+        model={model}
+        guide={guide}
+        quantity={props.quantity ?? 10}
+        priceSummary={priceSummary}
+        videoPricing={videoPricing}
+        dynamicSummary={dynamicSummary}
+        priceOptions={dynamicPriceOptions}
+        onClick={props.onClick}
+      />
     )
   }
 

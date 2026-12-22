@@ -71,7 +71,8 @@ const seedanceSecondPriceModel: PricingModel = {
   ],
 }
 
-it('shows the two live HappyWan resolution rates from its Duoyuan channel', () => {
+it('updates the HappyWan budget when the shopper chooses a different resolution', async () => {
+  const user = userEvent.setup()
   const previous = useSystemConfigStore.getState().config.currency
   onTestFinished(() =>
     useSystemConfigStore.getState().setConfig({ currency: previous })
@@ -113,7 +114,7 @@ it('shows the two live HappyWan resolution rates from its Duoyuan channel', () =
   render(
     <QueryClientProvider client={client}>
       <article aria-label='catalog card'>
-        <ModelCard model={model} onClick={vi.fn()} />
+        <ModelCard model={model} onClick={vi.fn()} quantity={15} />
       </article>
       <article aria-label='model details'>
         <ModelDetailsContent
@@ -130,6 +131,16 @@ it('shows the two live HappyWan resolution rates from its Duoyuan channel', () =
     </QueryClientProvider>
   )
   const card = within(screen.getByRole('article', { name: 'catalog card' }))
+  expect(card.getByText('15 s · 720P · no reference video')).toBeVisible()
+  expect(card.getByText(/≈ ¥8.70/)).toBeVisible()
+  const low = card.getByRole('button', { name: '480P' })
+  const high = card.getByRole('button', { name: '720P' })
+  expect(high).toHaveAttribute('aria-pressed', 'true')
+  await user.click(low)
+  expect(low).toHaveAttribute('aria-pressed', 'true')
+  expect(high).toHaveAttribute('aria-pressed', 'false')
+  expect(card.getByText('15 s · 480P · no reference video')).toBeVisible()
+  expect(card.getByText(/≈ ¥4\.35/)).toBeVisible()
   const details = within(screen.getByRole('article', { name: 'model details' }))
   for (const text of ['480P', '720P', '¥0.29', '¥0.58']) {
     expect(card.getByText(text)).toBeVisible()
@@ -339,7 +350,8 @@ it('uses the Seedance 2.0 480p dimensions and 4K tier without scaling seconds by
   ).toBeNull()
 })
 
-it('shows MiniMax H3 second prices with the input-video and extra-image charges', () => {
+it('shows MiniMax H3 second prices with the input-video and extra-image charges', async () => {
+  const user = userEvent.setup()
   const previous = useSystemConfigStore.getState().config.currency
   onTestFinished(() =>
     useSystemConfigStore.getState().setConfig({ currency: previous })
@@ -373,6 +385,9 @@ it('shows MiniMax H3 second prices with the input-video and extra-image charges'
   render(<ModelCard model={h3} onClick={vi.fn()} />)
   expect(screen.getByText('¥0.5')).toBeVisible()
   expect(screen.getByText('¥0.8')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: '2K' }))
+  expect(screen.getByText('10 s · 2K · no reference video')).toBeVisible()
+  expect(screen.getByText(/≈ ¥8\.00/)).toBeVisible()
   expect(screen.getByText(/first 5 input images.*¥0.2/)).toBeVisible()
   expect(
     screen.getByText(/multiply by the output resolution rate/)

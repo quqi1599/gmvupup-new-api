@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useSearch } from '@tanstack/react-router'
 import { useMemo, useCallback, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { getModelCategory } from '@/features/gmvupup-console/model-category'
 import { selectCustomerModels } from '@/features/gmvupup/customer-models'
@@ -59,6 +60,7 @@ function normalizeViewMode(value: unknown): ViewMode {
 }
 
 export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
+  const { t } = useTranslation()
   const search = useSearch({ from: '/pricing/' })
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
@@ -174,6 +176,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
       : customerModels
     return filterAndSortModels(matchingModels, {
       search: debouncedSearchInput,
+      t,
       vendor: vendorFilter,
       group: groupFilter,
       quotaType: quotaTypeFilter,
@@ -187,6 +190,7 @@ export function useFilters(models: PricingModel[], modelOrder?: ModelOrder) {
     customerModels,
     modelOrder,
     debouncedSearchInput,
+    t,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,

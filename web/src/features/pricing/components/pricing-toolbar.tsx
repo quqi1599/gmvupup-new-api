@@ -56,8 +56,6 @@ import type { PricingModel, PricingVendor, TokenUnit } from '../types'
 import { PricingSidebar } from './pricing-sidebar'
 
 export interface PricingToolbarProps {
-  filteredCount: number
-  totalCount?: number
   sortBy: string
   onSortChange: (value: string) => void
   tokenUnit: TokenUnit
@@ -104,71 +102,31 @@ export function PricingToolbar(props: PricingToolbarProps) {
   ]
 
   return (
-    <div className='bg-card rounded-xl border p-3'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
+    <div className='min-w-0'>
+      <div className='flex flex-wrap items-center gap-2'>
         <div className='flex items-center gap-2'>
           <Button
             type='button'
             variant='outline'
             size='sm'
             onClick={() => setFiltersOpen(true)}
-            className='gap-1.5'
+            className='h-8 gap-1.5'
           >
             <Filter className='size-4' />
             {t('Filter')}
+            {props.showRechargePrice && (
+              <span className='text-violet-700 dark:text-violet-300'>
+                {t('Recharge')}
+              </span>
+            )}
             {props.activeFilterCount > 0 && (
               <Badge className='ml-0.5 size-5 justify-center p-0 text-[10px]'>
                 {props.activeFilterCount}
               </Badge>
             )}
           </Button>
-
-          <div className='text-muted-foreground flex items-baseline gap-1 text-sm'>
-            <span className='text-foreground font-semibold tabular-nums'>
-              {props.filteredCount.toLocaleString()}
-            </span>
-            <span>{props.filteredCount === 1 ? t('model') : t('models')}</span>
-            {props.totalCount != null &&
-              props.filteredCount !== props.totalCount && (
-                <span className='text-muted-foreground/60 text-xs'>
-                  / {props.totalCount.toLocaleString()}
-                </span>
-              )}
-          </div>
         </div>
-
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <ToggleGroup
-            value={[props.showRechargePrice ? 'recharge' : 'standard']}
-            onValueChange={(values) => {
-              if (values.length > 0) {
-                props.onRechargePriceChange(values[0] === 'recharge')
-              }
-            }}
-            variant='outline'
-            size='sm'
-            aria-label={t('Price display mode')}
-          >
-            <ToggleGroupItem value='standard'>{t('Standard')}</ToggleGroupItem>
-            <ToggleGroupItem value='recharge'>{t('Recharge')}</ToggleGroupItem>
-          </ToggleGroup>
-          {props.showTokenUnit !== false && (
-            <ToggleGroup
-              value={[props.tokenUnit]}
-              onValueChange={(values) => {
-                if (values[0] === 'M' || values[0] === 'K') {
-                  props.onTokenUnitChange(values[0])
-                }
-              }}
-              variant='outline'
-              size='sm'
-              aria-label={t('Token unit')}
-            >
-              <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
-              <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
-            </ToggleGroup>
-          )}
-
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger
               render={
@@ -228,6 +186,48 @@ export function PricingToolbar(props: PricingToolbarProps) {
             </SheetDescription>
           </SheetHeader>
           <div className={sideDrawerFormClassName('gap-0')}>
+            <div className='mb-4 space-y-3 border-b pb-4'>
+              <div className='flex flex-wrap items-center justify-between gap-2 text-sm font-medium'>
+                {t('Price display mode')}
+                <ToggleGroup
+                  value={[props.showRechargePrice ? 'recharge' : 'standard']}
+                  onValueChange={(values) => {
+                    if (values.length > 0) {
+                      props.onRechargePriceChange(values[0] === 'recharge')
+                    }
+                  }}
+                  variant='outline'
+                  size='sm'
+                  aria-label={t('Price display mode')}
+                >
+                  <ToggleGroupItem value='standard'>
+                    {t('Standard')}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value='recharge'>
+                    {t('Recharge')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              {props.showTokenUnit !== false && (
+                <div className='flex flex-wrap items-center justify-between gap-2 text-sm font-medium'>
+                  {t('Token unit')}
+                  <ToggleGroup
+                    value={[props.tokenUnit]}
+                    onValueChange={(values) => {
+                      if (values[0] === 'M' || values[0] === 'K') {
+                        props.onTokenUnitChange(values[0])
+                      }
+                    }}
+                    variant='outline'
+                    size='sm'
+                    aria-label={t('Token unit')}
+                  >
+                    <ToggleGroupItem value='M'>/1M</ToggleGroupItem>
+                    <ToggleGroupItem value='K'>/1K</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
+              )}
+            </div>
             <PricingSidebar
               quotaTypeFilter={props.quotaTypeFilter}
               endpointTypeFilter={props.endpointTypeFilter}

@@ -26,9 +26,11 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createInstance } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createJSONStorage } from 'zustand/middleware'
 
+import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
 import {
   DEFAULT_CURRENCY_CONFIG,
@@ -39,6 +41,7 @@ import { CachedPriceCell } from '../components/cached-price-cell'
 import { ModelCard } from '../components/model-card'
 import { ModelCardGrid } from '../components/model-card-grid'
 import { ModelPriceCell } from '../components/model-price-cell'
+import { filterBySearch } from '../lib/filters'
 import type { PricingModel } from '../types'
 
 function pricingModel(overrides: Partial<PricingModel> = {}): PricingModel {
@@ -89,6 +92,80 @@ afterEach(() => {
 })
 
 describe('model cards', () => {
+  it('finds an ecommerce task by its localized description and title', async () => {
+    const local = createInstance()
+    await local.init({ lng: 'zhCN', resources: { zhCN: zh } })
+    const image = pricingModel({ model_name: 'gpt-image-2.6' })
+    const text = pricingModel({ model_name: 'gemini-3.8-flash' })
+    expect(filterBySearch([image, text], '换背景', local.t)).toEqual([image])
+    expect(filterBySearch([image, text], '口播', local.t)).toEqual([text])
+    expect(filterBySearch([image, text], ' GPT-image ', local.t)).toEqual([
+      image,
+    ])
+  })
+
+  it('restores the original prompt after a shopper edits the sample', async () => {
+    const user = userEvent.setup()
+    render(
+      <ModelCard
+        model={pricingModel({ model_name: 'deepseek-v4.1-flash' })}
+        onClick={vi.fn()}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Example prompt' }))
+    const input = await screen.findByRole('textbox', { name: 'Example prompt' })
+    const original = (input as HTMLTextAreaElement).value
+    const reset = screen.getByRole('button', { name: 'Restore example' })
+    expect(reset).toBeDisabled()
+    await user.clear(input)
+    await user.click(reset)
+    expect(input).toHaveValue(original)
+    expect(reset).toBeDisabled()
+  })
+
+  it('shows the selected image quantity and copies an edited example without submitting it', async () => {
+    const user = userEvent.setup()
+    const model = pricingModel({
+      model_name: 'gpt-image-2.6',
+      supported_endpoint_types: ['image-generation'],
+      model_price: 0.06,
+      quota_type: 1,
+    })
+    const onClick = vi.fn()
+    const { rerender } = render(<ModelCard model={model} onClick={onClick} />)
+    expect(screen.getByText('10 images')).toBeVisible()
+    expect(screen.getByText(/≈ \$0\.60/)).toBeVisible()
+    rerender(
+      <ModelCard
+        model={model}
+        onClick={onClick}
+        quantity={100}
+        selectedGroup='premium'
+      />
+    )
+    expect(screen.getByText('100 images')).toBeVisible()
+    expect(screen.getByText(/≈ \$18\.00/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Example prompt' }))
+    const draft = await screen.findByRole('textbox', { name: 'Example prompt' })
+    expect((draft as HTMLTextAreaElement).value).toContain(
+      'uploaded product photo'
+    )
+    await user.clear(draft)
+    expect(screen.getByRole('button', { name: 'Copy prompt' })).toBeDisabled()
+    await user.type(draft, 'Create a white background.')
+    await user.click(screen.getByRole('button', { name: 'Copy prompt' }))
+    expect(await navigator.clipboard.readText()).toBe(
+      'Create a white background.'
+    )
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    )
+    expect(onClick).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Details' }))
+    expect(onClick).toHaveBeenCalledWith('gpt-image-2.6')
+  })
+
   it('shows separate generic and image cache prices including a free image cache', () => {
     render(
       <CachedPriceCell
@@ -663,23 +740,35 @@ describe('model cards', () => {
     expect(screen.getByRole('heading', { name: 'model-1' })).toBeVisible()
   })
 
-  it('switches the card grid to three columns at the xl breakpoint instead of 2xl', () => {
-    queryClient.setQueryData(['perf-metrics-summary', 24, ['example-model']], {
-      success: true,
-      data: { models: [] },
-    })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ModelCardGrid models={[pricingModel()]} onModelClick={vi.fn()} />
-      </QueryClientProvider>
-    )
-    const grid = screen
-      .getByRole('heading', { name: 'example-model' })
-      .closest('.grid')
-    expect(grid).toHaveClass('xl:grid-cols-3')
-    expect(grid).not.toHaveClass('2xl:grid-cols-3')
-    expect(grid).not.toHaveClass('min-[1440px]:grid-cols-3')
-  })
+  it.each([2, 3])(
+    'fits %i results at desktop width and stacks cards on phones',
+    (count) => {
+      const models = Array.from({ length: count }, (_, id) =>
+        pricingModel({ id, model_name: `item-${id}` })
+      )
+      queryClient.setQueryData(
+        ['perf-metrics-summary', 24, models.map((item) => item.model_name)],
+        {
+          success: true,
+          data: { models: [] },
+        }
+      )
+      render(
+        <QueryClientProvider client={queryClient}>
+          <ModelCardGrid models={models} onModelClick={vi.fn()} />
+        </QueryClientProvider>
+      )
+      const grid = screen
+        .getByRole('heading', { name: 'item-0' })
+        .closest('.grid')
+      expect(grid).toHaveClass('grid-cols-1', 'md:grid-cols-2')
+      if (count === 3) {
+        expect(grid).toHaveClass('xl:grid-cols-3')
+      } else {
+        expect(grid).not.toHaveClass('xl:grid-cols-3')
+      }
+    }
+  )
 
   it('shows only sparse valid samples in chronological order without placeholder bars', () => {
     vi.useFakeTimers()

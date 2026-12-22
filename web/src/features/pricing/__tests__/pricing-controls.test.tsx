@@ -30,8 +30,6 @@ import type { PricingModel } from '../types'
 
 function toolbarProps(): PricingToolbarProps {
   return {
-    filteredCount: 2,
-    totalCount: 2,
     sortBy: 'name',
     tokenUnit: 'M',
     showRechargePrice: false,
@@ -308,6 +306,7 @@ describe('pricing controls', () => {
     const props = toolbarProps()
     const user = userEvent.setup()
     const { rerender } = render(<PricingToolbar {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(screen.getByRole('button', { name: '/1K' }))
     expect(props.onTokenUnitChange).toHaveBeenCalledWith('K')
     rerender(<PricingToolbar {...props} tokenUnit='K' />)
@@ -322,6 +321,7 @@ describe('pricing controls', () => {
     const props = toolbarProps()
     const user = userEvent.setup()
     const { rerender } = render(<PricingToolbar {...props} />)
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
     await user.click(screen.getByRole('button', { name: 'Recharge' }))
     expect(props.onRechargePriceChange).toHaveBeenCalledWith(true)
     rerender(<PricingToolbar {...props} showRechargePrice />)
