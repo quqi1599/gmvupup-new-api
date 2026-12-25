@@ -144,6 +144,7 @@ it.each(['Python', 'TypeScript', 'JavaScript'])(
 )
 
 it.each([
+  ['happywan', '/v1/videos', '9:16'],
   ['MiniMax-H3', '/v2/video_generation', '768P'],
   [
     'wan3.0-video',

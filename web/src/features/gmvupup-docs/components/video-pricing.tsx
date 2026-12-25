@@ -37,7 +37,9 @@ export function VideoPricing() {
   const { t } = useTranslation()
   const pricing = usePricingData()
   const models = pricing.models.filter(
-    (model) => isNativeSeedanceModel(model) || model.model_name === 'MiniMax-H3'
+    (model) =>
+      isNativeSeedanceModel(model) ||
+      ['MiniMax-H3', 'happywan'].includes(model.model_name)
   )
   return (
     <section id='pricing' className='gmv-doc-section'>

@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Reference video length": "参照動画の長さ",
+    "{{input}} s input + {{output}} s output · {{resolution}}": "入力 {{input}} 秒 + 出力 {{output}} 秒 · {{resolution}}",
+    "Product photos to short videos": "商品写真からショート動画へ",
+    "Use text, product photos, keyframes or a reference video. 9:16 or 16:9, 2–45 seconds.": "テキスト、商品写真、開始・終了フレーム、参照動画に対応。9:16 または 16:9、2〜45 秒。",
+    "Keep the cup and handle consistent with the product photo. Slowly move toward the glaze and catch the steam in soft morning light. No captions.": "商品写真のカップの形と持ち手を保ち、朝の光に浮かぶ湯気を映しながら釉薬にゆっくり寄る。字幕なし。",
+    "Break down a product video": "商品動画をカットごとに分析",
+    "Extract shot order, product details and camera moves. Short MP4 samples tested up to 70 MB.": "カット順、商品、カメラの動きを分析。MP4 短編は 70 MB までテスト済み。",
+    "List the time range, product, lighting, framing and camera direction for each shot. Then write a prompt to recreate the sequence. Flag uncertain details.": "各カットの時間、商品、照明、構図、カメラの動きを記述し、再現用のプロンプトを作成。不明点を明示。",
+    "Send product photos, first and last frames or a reference clip. Use 9:16 or 16:9, 480P or 720P, for 2–45 seconds. Do not combine keyframes with references.": "商品写真、開始・終了フレームまたは参照動画を送信。9:16 または 16:9、480P または 720P、2〜45 秒。開始・終了フレームと参照素材は併用不可。",
+    "Analyze MP4 clips shot by shot. We tested one short clip each at 1, 15, 50 and 70 MB. Compress or split larger files and verify camera movement.": "1、15、50、70 MB の MP4 を各 1 本検証。大きな動画は圧縮または分割し、カメラの動きを確認してください。",
+    "Create a video with HappyWan, Seedance or MiniMax. Track the task and download the result.": "HappyWan、Seedance、MiniMax で動画を生成し、進捗を確認してダウンロードできます。",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

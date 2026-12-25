@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -3025,6 +3027,55 @@ export function buildContentRequest(ctx) {
 			assert.EqualValues(t, 0, descriptor.ContentPath[2])
 			assert.Equal(t, "bytesBase64Encoded", descriptor.ContentPath[3])
 			assert.Equal(t, "video/mp4", descriptor.MimeType)
+		})
+	}
+}
+
+// Exercise exact movie timing, including a non-fast-start MP4 with an mdat
+// larger than the header window. References are read without client credentials.
+func TestHappyWanReadReferenceMovie(t *testing.T) {
+	box := func(kind string, buf []byte) []byte {
+		h := make([]byte, 8)
+		binary.BigEndian.PutUint32(h, uint32(len(buf)+8))
+		copy(h[4:], kind)
+		return append(h, buf...)
+	}
+	for _, tc := range []struct {
+		name    string
+		version byte
+		scale   uint32
+		ticks   uint64
+		want    float64
+	}{
+		{"short", 0, 1000, 1999, 0}, {"lower", 0, 1000, 2000, 2}, {"ordinary", 0, 24000, 72000, 3},
+		{"24fps container tail", 0, 1000, 3042, 3}, {"fractional", 1, 1000, 3125, 3.125}, {"upper", 1, 1000, 45000, 45}, {"long", 0, 1000, 45001, 0},
+		{"no time base", 1, 0, 4000, 0}, {"overflow", 1, 1000, math.MaxUint64, 0}, {"unknown", 2, 1000, 3000, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			header := make([]byte, 108)
+			header[0] = tc.version
+			if tc.version == 0 {
+				binary.BigEndian.PutUint32(header[12:], tc.scale)
+				binary.BigEndian.PutUint32(header[16:], uint32(tc.ticks))
+			} else {
+				binary.BigEndian.PutUint32(header[20:], tc.scale)
+				binary.BigEndian.PutUint64(header[24:], tc.ticks)
+			}
+			file := append(box("mdat", make([]byte, 150000)), box("moov", box("mvhd", header))...)
+			srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Empty(t, r.Header.Get("Authorization"))
+				assert.Empty(t, r.Header.Get("Cookie"))
+				assert.NotEmpty(t, r.Header.Get("Range"))
+				http.ServeContent(w, r, "product.mp4", time.Time{}, bytes.NewReader(file))
+			}))
+			defer srv.Close()
+			got, err := wanMovieSeconds(t.Context(), srv.Client(), srv.URL)
+			if tc.want == 0 {
+				require.ErrorIs(t, err, errWanDuration)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

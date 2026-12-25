@@ -102,6 +102,7 @@ it('updates the HappyWan budget when the shopper chooses a different resolution'
         billing_usage_schema: {
           seconds: { type: 'number', unit: 'second' },
           resolution: { enum: ['480p', '720p'] },
+          reference: { enum: ['none', 'video'] },
         },
       },
     ],
@@ -141,6 +142,11 @@ it('updates the HappyWan budget when the shopper chooses a different resolution'
   expect(high).toHaveAttribute('aria-pressed', 'false')
   expect(card.getByText('15 s · 480P · no reference video')).toBeVisible()
   expect(card.getByText(/≈ ¥4\.35/)).toBeVisible()
+  const ref = card.getByRole('combobox', { name: 'Reference video length' })
+  await user.selectOptions(ref, '3')
+  expect(card.getByText('3 s input + 15 s output · 480P')).toBeVisible()
+  expect(card.getByText(/≈ ¥5\.22/)).toBeVisible()
+  await user.selectOptions(ref, '0')
   const details = within(screen.getByRole('article', { name: 'model details' }))
   for (const text of ['480P', '720P', '¥0.29', '¥0.58']) {
     expect(card.getByText(text)).toBeVisible()

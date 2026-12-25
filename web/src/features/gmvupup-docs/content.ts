@@ -269,7 +269,8 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     title: 'Chat completions',
     summary: 'Send messages and receive an assistant response.',
     group: 'reference',
-    keywords: 'chat messages 文本 对话 deepseek-v4.1-flash',
+    keywords:
+      'Gemini 3.8 Flash 视频反推 分镜 MP4 chat messages 文本 对话 deepseek-v4.1-flash',
     method: 'POST',
     endpoint: '/v1/chat/completions',
     body: [
@@ -314,9 +315,10 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
   videos: {
     title: 'Video tasks',
     summary:
-      'Generate videos with Seedance 2.5 or 2.0, then poll and download the result.',
+      'Create a video with HappyWan, Seedance or MiniMax. Track the task and download the result.',
     group: 'reference',
-    keywords: 'video seedance 2.5 2.0 视频 异步 任务 价格 轮询',
+    keywords:
+      'HappyWan 参考视频 首尾帧 图生视频 竖屏 video seedance 2.5 2.0 视频 异步 任务 价格 轮询',
     method: 'POST',
     endpoint: MODEL_API_ENDPOINTS.doubao.path,
     models: SEEDANCE_MODELS,

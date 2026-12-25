@@ -146,6 +146,36 @@ export function DocArticle(props: { topic: DocTopic }) {
         )}
       </section>
       {props.topic === 'agent-skills' && <AgentSkills />}
+      {(props.topic === 'videos' || props.topic === 'chat') && (
+        <section className='gmv-doc-section'>
+          <h2>{props.topic === 'videos' ? 'HappyWan' : 'Gemini 3.8 Flash'}</h2>
+          <p className='gmv-doc-paragraph'>
+            {props.topic === 'videos'
+              ? t(
+                  'Send product photos, first and last frames or a reference clip. Use 9:16 or 16:9, 480P or 720P, for 2–45 seconds. Do not combine keyframes with references.'
+                )
+              : t(
+                  'Analyze MP4 clips shot by shot. We tested one short clip each at 1, 15, 50 and 70 MB. Compress or split larger files and verify camera movement.'
+                )}
+          </p>
+          <code>
+            {props.topic === 'videos'
+              ? 'POST /v1/videos'
+              : 'POST /v1beta/models/gemini-3.8-flash:generateContent'}
+          </code>
+          <p className='gmv-doc-paragraph'>
+            <a
+              href={
+                props.topic === 'videos'
+                  ? '/docs/integration-guide#guide-section-5'
+                  : '/docs/integration-guide#guide-section-3'
+              }
+            >
+              {t('API integration guide')} →
+            </a>
+          </p>
+        </section>
+      )}
       {props.topic === 'videos' && <VideoPricing />}
       {data.examples && (
         <section id='request' className='gmv-doc-section'>

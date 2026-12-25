@@ -30,12 +30,31 @@ curl -sS --fail-with-body --max-time 30 'https://gmvupup.com/v1/models' \
 | 写文案或发起对话     | `POST /v1/chat/completions`                               | `choices[0].message.content`（非流式） |
 | 从文字生成图片       | `POST /v1/images/generations`                             | `data[].url` 或 `data[].b64_json`      |
 | 上传参考图并编辑     | `POST /v1/images/edits`                                   | `data[].url` 或 `data[].b64_json`      |
+| 反推视频分镜 | `POST /v1beta/models/gemini-3.8-flash:generateContent` | `candidates[].content.parts` |
+| 提交 HappyWan 视频 | `POST /v1/videos` | `id` |
+| 查询 HappyWan 视频 | `GET /v1/videos/{task_id}` | `status` |
 | 提交 Seedance 视频   | `POST /doubao/api/v3/contents/generations/tasks`          | `id`                                   |
 | 查询 Seedance 视频   | `GET /doubao/api/v3/contents/generations/tasks/{task_id}` | `status`、`content.video_url`          |
 | 提交 MiniMax-H3 视频 | `POST /v2/video_generation`                               | `task_id`                              |
 | 查询 MiniMax-H3 视频 | `GET /v2/query/video_generation/{task_id}`                | `task.status`、`task.content.url`      |
 
-公开 OpenAPI 文件覆盖模型目录、对话、图片和 Seedance。MiniMax-H3 的调用示例见模型广场中该模型的「详情 → API」。 [OpenAPI JSON](https://gmvupup.com/gmvupup/docs/openapi.json) · [模型广场](https://gmvupup.com/pricing)
+公开 OpenAPI 文件覆盖模型目录、对话、图片、Gemini 视频理解、HappyWan 和 Seedance。MiniMax-H3 的调用示例见模型广场中该模型的「详情 → API」。 [OpenAPI JSON](https://gmvupup.com/gmvupup/docs/openapi.json) · [模型广场](https://gmvupup.com/pricing)
+
+### 公开模型速查
+
+以下是默认分组当前规格。批量调用前请以 [模型广场](https://gmvupup.com/pricing) 和密钥权限为准。
+
+| 模型 ID | 输入与规格 | 计费 |
+|---|---|---|
+| `gpt-image-2.6` | 文字或图片，1K、2K、4K | ¥0.06/张 |
+| `nanobanana-3` | 文字或图片，1K、2K、4K、8K | ¥0.15/张 |
+| `happywan` | 文字、首尾帧或参考素材，2–45 秒，16:9 或 9:16 | 480P ¥0.29/秒，720P ¥0.58/秒，有视频参考时，按输入与输出合计秒数收费 |
+| `doubao-seedance-2.5` | 文字、图片或视频，示例使用 480P | 按视频 Token 结算，区分分辨率及有无视频参考 |
+| `MiniMax-H3` | 文字、图片或视频，4–15 秒 | 768P ¥0.50/秒，2K ¥0.80/秒。输入视频同价，参考图片超过 5 张后每张 ¥0.20 |
+| `gemini-3.8-flash` | 对话、图片或视频理解，短片实测至 70 MB | 每百万 Token 输入 ¥0.80，输出 ¥4.00 |
+| `deepseek-v4.1-flash` | 文本与图片，支持推理、工具调用 | 每百万 Token 闲时未缓存输入 ¥0.50、缓存命中 ¥0.01、输出 ¥2。高峰依次为 ¥1、¥0.02、¥4 |
+
+DeepSeek 高峰为北京时间周一至周五 09:00–12:00、14:00–18:00。其他时段使用闲时价。
 
 ## 3. 生成对话和文案
 
@@ -72,9 +91,42 @@ reply = client.chat.completions.create(
 print(reply.choices[0].message.content)
 ```
 
+### Gemini 3.8 Flash · 从短片反推分镜
+
+将 MP4 文件以 Base64 放在 `inlineData.data`，与文字指令一起发送，不添加 Data URL 前缀。示例读取当前目录的 `product.mp4`。费用按实际输入和输出 Token 计算，包括计费的思考 Token。文件大小不能直接换算费用。
+
+```python
+import base64
+import os
+from pathlib import Path
+import requests
+
+video = Path("product.mp4")
+if video.stat().st_size > 70_000_000:
+    raise ValueError("建议先压缩或分段再提交")
+parts = [
+    {"inlineData": {"mimeType": "video/mp4", "data": base64.b64encode(video.read_bytes()).decode("ascii")}},
+    {"text": "按时间顺序逐镜写出商品、颜色、场景、运镜和起止时间，再给出可复拍的提示词。"},
+]
+r = requests.post(
+    "https://gmvupup.com/v1beta/models/gemini-3.8-flash:generateContent",
+    headers={"Authorization": "Bearer " + os.environ["GMVUPUP_API_KEY"]},
+    json={"contents": [{"role": "user", "parts": parts}], "generationConfig": {"maxOutputTokens": 2048}},
+    timeout=300,
+)
+r.raise_for_status()
+candidate = r.json()["candidates"][0]
+print("".join(p.get("text", "") for p in candidate["content"]["parts"] if not p.get("thought")))
+print(candidate.get("finishReason"))
+```
+
+本站用 1、15、50、70 MB 的 H.264 MP4 各完成一次视频反推，样片为 8–20 秒静音商品短片。70 MB 指原文件 70,000,000 字节，是本次最大成功样本。示例的大小检查是客户端建议。更大的视频请先分段或压缩。长视频、密集转场和音频会影响处理时间及费用。推拉方向、时间点请对照原片复核。
+
 ## 4. 生成或编辑图片
 
 ### 文字生成商品图
+
+GPT Image 2.6（Flare）支持 1K、2K、4K，标准组 ¥0.06/张。Nano Banana 3 支持 1K、2K、4K、8K，标准组 ¥0.15/张。不同画幅的实际像素请以下载文件为准。
 
 用 JSON 发送 `model` 和 `prompt`。示例生成一张方图。`n`、`size`、`response_format` 等参数按所选模型的支持范围填写。 [图像生成](https://gmvupup.com/docs/images)
 
@@ -128,6 +180,51 @@ fi
 ## 5. 提交视频任务并下载
 
 视频提交成功后先保存任务 ID，再用同一把密钥查询。排队或生成期间约每 10 秒查一次。应用达到等待上限时保留 ID，后续可以继续查。取到视频链接后尽快保存，下载链接时省略 `Authorization` 请求头。 [视频任务](https://gmvupup.com/docs/videos)
+
+### HappyWan · 商品图、首尾帧和参考视频
+
+调用 `POST /v1/videos`，模型填 `happywan`。使用 JSON 和可公开读取的 HTTPS 素材直链，保留链接至任务结束。请只使用有权处理的素材。传入非空 `prompt`，最长 20,000 个字符。支持 480P、720P，横屏 16:9 或竖屏 9:16，时长为 2–45 的整数秒。默认横屏 480P、5 秒。建议只填 `metadata.duration`，同时传 `seconds` 时二者必须一致。
+
+| 用途 | metadata.media 传法 |
+|---|---|
+| 文生视频 | 省略 media |
+| 图生视频 | 一张 first_frame，或用 reference_image 提供参考图 |
+| 首尾帧 | 各一张 first_frame 和 last_frame，建议与目标比例一致 |
+| 视频参考 | reference_video，可与 reference_image 组合，reference_task_type 填 reference |
+
+首尾帧和参考素材不能混用。首尾帧各最多 1 张，参考图最多 50 张，每张最多 30 MB。参考视频最多 10 段，合计不超过 45 秒，每段 MP4 或 MOV、2–45 秒、24–60 fps、最多 200 MB。以上是素材限制，与 Gemini 视频反推的样片大小分开计算。
+
+**无参考视频**　文字、商品图、首尾帧和参考图按输出秒数计费。默认分组 480P ¥0.29/秒，720P ¥0.58/秒。3 秒 480P 费用 ¥0.87。
+
+**有参考视频**　输入视频与输出视频的秒数相加，按输出分辨率计费。默认分组 480P ¥0.29/秒、720P ¥0.58/秒。3 秒输入加 3 秒输出，480P 合计 ¥1.74，720P 合计 ¥3.48。请提供可重复访问、可读取时长的直链，建议 MP4 开启 faststart 并支持 HTTP Range。系统在提交前读取素材时长预扣，任务完成后根据可核实的用量调整。未取得有效结算明细时按系统读取的时长计费。请勿自行传入参考秒数。实际金额以适用分组和消费明细为准。
+
+**竖屏首尾帧示例**　用实际商品图 URL 替换示例地址。只传第一张就是单图生视频。
+
+```bash
+curl -sS --fail-with-body 'https://gmvupup.com/v1/videos' \
+  -H "Authorization: Bearer $GMVUPUP_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"happywan","prompt":"沿木桌缓慢靠近杯子，保持杯柄和釉色不变，过渡至尾帧。","metadata":{"duration":3,"ratio":"9:16","resolution":"480P","audio":false,"media":[{"type":"first_frame","url":"https://example.com/first.jpg"},{"type":"last_frame","url":"https://example.com/last.jpg"}]}}'
+```
+
+**视频参考示例**　这是一笔独立请求。参考的是镜头的节奏和运动方式。
+
+```bash
+curl -sS --fail-with-body 'https://gmvupup.com/v1/videos' \
+  -H "Authorization: Bearer $GMVUPUP_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"happywan","prompt":"参考视频1的运镜，拍摄薄荷绿色咖啡杯。","metadata":{"duration":3,"ratio":"16:9","resolution":"480P","reference_task_type":"reference","audio":false,"media":[{"type":"reference_video","url":"https://example.com/product.mp4"}]}}'
+```
+
+**查询与下载**　将响应的 `id` 保存为 `TASK_ID`，用同一把密钥轮询。仅在 `status` 为 `completed` 后下载。提交超时先核对任务日志，避免重复付费。下载重定向时不要向第三方转发密钥。
+
+```bash
+curl -sS --fail-with-body "https://gmvupup.com/v1/videos/$TASK_ID" \
+  -H "Authorization: Bearer $GMVUPUP_API_KEY"
+# 任务完成后执行下一条
+curl -fsSL --proto '=https' --proto-redir '=https' "https://gmvupup.com/v1/tasks/$TASK_ID/artifacts/video/content" \
+  -H "Authorization: Bearer $GMVUPUP_API_KEY" -o product.mp4
+```
 
 ### Seedance 2.5 / 2.0
 

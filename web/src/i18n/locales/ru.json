@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Reference video length": "Длина видеопримера",
+    "{{input}} s input + {{output}} s output · {{resolution}}": "Вход {{input}} с + выход {{output}} с · {{resolution}}",
+    "Product photos to short videos": "От фото товара к ролику",
+    "Use text, product photos, keyframes or a reference video. 9:16 or 16:9, 2–45 seconds.": "Текст, фото, ключевые кадры или видеообразец. 9:16 или 16:9, от 2 до 45 с.",
+    "Keep the cup and handle consistent with the product photo. Slowly move toward the glaze and catch the steam in soft morning light. No captions.": "Сохрани форму чашки и ручки с фото. Плавно приблизь камеру к глазури, покажи пар в утреннем свете. Без титров.",
+    "Break down a product video": "Разбор ролика по кадрам",
+    "Extract shot order, product details and camera moves. Short MP4 samples tested up to 70 MB.": "Порядок сцен, детали товара и движение камеры. Проверены короткие MP4 до 70 МБ.",
+    "List the time range, product, lighting, framing and camera direction for each shot. Then write a prompt to recreate the sequence. Flag uncertain details.": "Опиши время, товар, свет, композицию и движение камеры в каждой сцене. Напиши запрос для повтора и отметь неточности.",
+    "Send product photos, first and last frames or a reference clip. Use 9:16 or 16:9, 480P or 720P, for 2–45 seconds. Do not combine keyframes with references.": "Используйте фото, начальный и конечный кадры или видеопример. 9:16 или 16:9, 480P или 720P, 2–45 с. Ключевые кадры не сочетаются с примерами.",
+    "Analyze MP4 clips shot by shot. We tested one short clip each at 1, 15, 50 and 70 MB. Compress or split larger files and verify camera movement.": "Проверено по одному короткому MP4 на 1, 15, 50 и 70 МБ. Большие файлы сжимайте или делите на части. Проверяйте движение камеры.",
+    "Create a video with HappyWan, Seedance or MiniMax. Track the task and download the result.": "Создайте видео с HappyWan, Seedance или MiniMax, проверьте статус и скачайте результат.",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

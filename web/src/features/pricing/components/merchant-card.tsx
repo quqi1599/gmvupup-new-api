@@ -91,19 +91,27 @@ function CostExample(
   props: Pick<
     MerchantCardProps,
     'model' | 'dynamicSummary' | 'priceOptions' | 'quantity'
-  > & { resolution?: string }
+  > & { resolution?: string; referenceSeconds?: number }
 ) {
   const { t } = useTranslation()
   const model = props.model
   let label: string
   let cost: number
   if (props.resolution) {
-    const video = videoExample(model, props.quantity, props.resolution)
+    const input = props.referenceSeconds ?? 0
+    const video = videoExample(model, props.quantity + input, props.resolution)
     if (!video) return null
-    label = t('{{amount}} s · {{resolution}} · no reference video', {
-      amount: props.quantity,
-      resolution: video.resolution,
-    })
+    label =
+      input > 0
+        ? t('{{input}} s input + {{output}} s output · {{resolution}}', {
+            input,
+            output: props.quantity,
+            resolution: video.resolution,
+          })
+        : t('{{amount}} s · {{resolution}} · no reference video', {
+            amount: props.quantity,
+            resolution: video.resolution,
+          })
     cost = video.cost
   } else if (
     getFixedPriceUnit(model) === 'image' &&
@@ -222,6 +230,7 @@ function PromptExample(props: { title: string; prompt: string }) {
 export function MerchantCard(props: MerchantCardProps) {
   const { t } = useTranslation()
   const name = getCustomerModelName(props.model)
+  const [inputSeconds, setInputSeconds] = useState(0)
   const [choice, setChoice] = useState<string>()
   const rows = props.videoPricing?.rows
   const resolution =
@@ -286,7 +295,27 @@ export function MerchantCard(props: MerchantCardProps) {
               {props.priceSummary}
             </div>
           )}
+          {name === 'happywan' && resolution && (
+            <label className='text-muted-foreground flex items-center justify-between gap-2 text-xs'>
+              {t('Reference video length')}
+              <select
+                className='bg-background text-foreground h-8 rounded-lg border px-2 tabular-nums'
+                value={inputSeconds}
+                onChange={(event) =>
+                  setInputSeconds(Number(event.target.value))
+                }
+              >
+                <option value={0}>{t('No reference video')}</option>
+                {Array.from({ length: 44 }, (_, i) => i + 2).map((seconds) => (
+                  <option key={seconds} value={seconds}>
+                    {seconds} {t('s')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <CostExample
+            referenceSeconds={name === 'happywan' ? inputSeconds : 0}
             quantity={props.quantity}
             model={props.model}
             resolution={resolution}

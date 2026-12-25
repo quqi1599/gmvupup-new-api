@@ -57,12 +57,12 @@ export function getMerchantGuide(model: PricingModel, t: TFunction) {
       }
     case 'happywan':
       return {
-        title: t('Text to landscape video'),
+        title: t('Product photos to short videos'),
         description: t(
-          'Describe a scene to try an idea without filming. Landscape only, 16:9, 2–45 seconds.'
+          'Use text, product photos, keyframes or a reference video. 9:16 or 16:9, 2–45 seconds.'
         ),
         prompt: t(
-          'A white ceramic coffee cup sits on a light oak table by a window. Morning light catches a thin curl of steam. Slowly move closer to the glaze in one steady landscape shot. No text or logos.'
+          'Keep the cup and handle consistent with the product photo. Slowly move toward the glaze and catch the steam in soft morning light. No captions.'
         ),
       }
     case 'MiniMax-H3':
@@ -77,12 +77,12 @@ export function getMerchantGuide(model: PricingModel, t: TFunction) {
       }
     case 'gemini-3.8-flash':
       return {
-        title: t('Turn product photos into scripts'),
+        title: t('Break down a product video'),
         description: t(
-          'Upload a photo to outline camera shots and voice-over lines for a product demo.'
+          'Extract shot order, product details and camera moves. Short MP4 samples tested up to 70 MB.'
         ),
         prompt: t(
-          'Based on this tote bag photo, write a 15-second product demonstration in three shots. For each, give duration, framing, action and voice-over. Use visible details only and mark unknown material or capacity for confirmation.'
+          'List the time range, product, lighting, framing and camera direction for each shot. Then write a prompt to recreate the sequence. Flag uncertain details.'
         ),
       }
     case 'deepseek-v4.1-flash':

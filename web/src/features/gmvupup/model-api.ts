@@ -26,6 +26,7 @@ export const MODEL_API_ENDPOINTS: Record<
   { path: string; method: string }
 > = {
   doubao: { path: '/doubao/api/v3/contents/generations/tasks', method: 'POST' },
+  'openai-video': { path: '/v1/videos', method: 'POST' },
   hailuo: { path: '/v2/video_generation', method: 'POST' },
   alibaba: {
     path: '/ali/api/v1/services/aigc/video-generation/video-synthesis',
@@ -37,6 +38,7 @@ export const MODEL_API_ENDPOINTS: Record<
 
 export function getModelEndpointTypes(model: PricingModel): string[] {
   if (isNativeSeedanceModel(model)) return ['doubao']
+  if (model.model_name === 'happywan') return ['openai-video']
   if (isCcgSeedanceModel(model)) return ['openai-video']
   if (model.model_name === 'MiniMax-H3') return ['hailuo']
   if (model.model_name === 'wan3.0-video') return ['alibaba']
@@ -62,7 +64,18 @@ export function buildModelApiExample(options: {
   const { model, endpointType, language, apiKeyEnv } = options
   const prompt = VIDEO_EXAMPLE_PROMPT
   let body: Record<string, unknown>
-  if (endpointType === 'gemini') {
+  if (model.model_name === 'happywan' && endpointType === 'openai-video') {
+    body = {
+      model: 'happywan',
+      prompt: 'A ceramic mug on an oak table. Push in slowly in soft sunlight.',
+      metadata: {
+        duration: 3,
+        resolution: '480P',
+        ratio: '9:16',
+        audio: false,
+      },
+    }
+  } else if (endpointType === 'gemini') {
     body = {
       contents: [
         {

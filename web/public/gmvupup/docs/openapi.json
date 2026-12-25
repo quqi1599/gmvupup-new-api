@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "GMVUPUP API",
-    "version": "1.2.0",
-    "description": "GMVUPUP model discovery, image, chat and native Doubao Seedance video APIs."
+    "version": "1.3.0",
+    "description": "GMVUPUP image, chat, Gemini video analysis, HappyWan and Seedance APIs."
   },
   "servers": [
     {
@@ -25,18 +25,26 @@
     "schemas": {
       "SeedanceRequest": {
         "type": "object",
-        "required": ["model", "content"],
+        "required": [
+          "model",
+          "content"
+        ],
         "properties": {
           "model": {
             "type": "string",
-            "enum": ["doubao-seedance-2.5", "doubao-seedance-2.0"]
+            "enum": [
+              "doubao-seedance-2.5",
+              "doubao-seedance-2.0"
+            ]
           },
           "content": {
             "type": "array",
             "minItems": 1,
             "items": {
               "type": "object",
-              "required": ["type"],
+              "required": [
+                "type"
+              ],
               "properties": {
                 "type": {
                   "type": "string"
@@ -66,7 +74,9 @@
       },
       "VideoTask": {
         "type": "object",
-        "required": ["id"],
+        "required": [
+          "id"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -168,7 +178,10 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["model", "prompt"],
+                "required": [
+                  "model",
+                  "prompt"
+                ],
                 "properties": {
                   "model": {
                     "type": "string"
@@ -219,7 +232,10 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["model", "messages"],
+                "required": [
+                  "model",
+                  "messages"
+                ],
                 "properties": {
                   "model": {
                     "type": "string"
@@ -260,7 +276,11 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["model", "image", "prompt"],
+                "required": [
+                  "model",
+                  "image",
+                  "prompt"
+                ],
                 "properties": {
                   "model": {
                     "type": "string",
@@ -390,6 +410,379 @@
           },
           "404": {
             "description": "Task not found"
+          }
+        }
+      }
+    },
+    "/v1/videos": {
+      "post": {
+        "summary": "HappyWan • submit one video, retain id for polling",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "happywan"
+                    ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "properties": {
+                      "media": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "first_frame",
+                                "last_frame",
+                                "reference_image",
+                                "reference_video"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri",
+                              "pattern": "^https://"
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "type",
+                            "url"
+                          ]
+                        },
+                        "maxItems": 60,
+                        "description": "Reference video input seconds are added to output seconds at the output resolution rate. The server reads source duration, clients must not provide it. Separate keyframes from references. Each frame at most once, or up to 50 images and 10 reference clips (45 s total)."
+                      },
+                      "ratio": {
+                        "type": "string",
+                        "enum": [
+                          "16:9",
+                          "9:16"
+                        ],
+                        "default": "16:9"
+                      },
+                      "resolution": {
+                        "type": "string",
+                        "enum": [
+                          "480P",
+                          "720P"
+                        ],
+                        "default": "480P"
+                      },
+                      "duration": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 45,
+                        "default": 5
+                      },
+                      "reference_task_type": {
+                        "type": "string",
+                        "enum": [
+                          "auto",
+                          "reference"
+                        ]
+                      },
+                      "audio": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "seconds": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^([2-9]|[1-3][0-9]|4[0-5])$"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 45
+                      }
+                    ],
+                    "description": "Must agree with metadata.duration"
+                  }
+                },
+                "required": [
+                  "model",
+                  "prompt"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "properties": {
+                        "video_url": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check inputs"
+          },
+          "413": {
+            "description": "Reduce the request size"
+          }
+        }
+      }
+    },
+    "/v1/videos/{task_id}": {
+      "get": {
+        "summary": "Poll HappyWan status",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "metadata": {
+                      "type": "object",
+                      "properties": {
+                        "video_url": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Temporary download URL. Do not forward bearer credentials."
+          }
+        }
+      }
+    },
+    "/v1/tasks/{task_id}/artifacts/video/content": {
+      "get": {
+        "summary": "Download a completed video",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "302": {
+            "description": "Temporary download URL. Do not forward bearer credentials."
+          }
+        }
+      }
+    },
+    "/v1beta/models/gemini-3.8-flash:generateContent": {
+      "post": {
+        "summary": "Analyze a product video with Gemini 3.8 Flash",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contents": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "user"
+                          ]
+                        },
+                        "parts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "inlineData": {
+                                "type": "object",
+                                "properties": {
+                                  "mimeType": {
+                                    "type": "string",
+                                    "enum": [
+                                      "video/mp4"
+                                    ]
+                                  },
+                                  "data": {
+                                    "type": "string",
+                                    "format": "byte",
+                                    "description": "Base64. One short MP4 per test, up to 70 MB raw file tested."
+                                  }
+                                },
+                                "required": [
+                                  "data",
+                                  "mimeType"
+                                ]
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "minItems": 1
+                        }
+                      },
+                      "required": [
+                        "parts"
+                      ]
+                    },
+                    "minItems": 1
+                  },
+                  "generationConfig": {
+                    "type": "object",
+                    "properties": {
+                      "maxOutputTokens": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "example": 2048
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "contents"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "candidates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "content": {
+                            "type": "object",
+                            "properties": {
+                              "parts": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "inlineData": {
+                                      "type": "object",
+                                      "properties": {
+                                        "mimeType": {
+                                          "type": "string",
+                                          "enum": [
+                                            "video/mp4"
+                                          ]
+                                        },
+                                        "data": {
+                                          "type": "string",
+                                          "format": "byte",
+                                          "description": "Base64. One short MP4 per test, up to 70 MB raw file tested."
+                                        }
+                                      },
+                                      "required": [
+                                        "data",
+                                        "mimeType"
+                                      ]
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "finishReason": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Check inputs"
+          },
+          "413": {
+            "description": "Reduce the request size"
           }
         }
       }

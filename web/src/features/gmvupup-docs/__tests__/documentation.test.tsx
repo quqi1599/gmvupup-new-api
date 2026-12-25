@@ -151,7 +151,12 @@ describe('GMVUPUP documentation', () => {
     const guide = screen.getByRole('article')
     const copy = within(guide).getAllByRole('button', { name: 'Copy code' })
 
-    expect(copy).toHaveLength(12)
+    expect(copy).toHaveLength(16)
+    expect(GUIDE_MARKDOWN).toContain('reference_video')
+    expect(GUIDE_MARKDOWN).toContain('gemini-3.8-flash:generateContent')
+    expect(GUIDE_MARKDOWN).toContain(
+      '/v1/tasks/$TASK_ID/artifacts/video/content'
+    )
     await user.click(copy[0])
     const code = await navigator.clipboard.readText()
     expect(code).toContain(
@@ -434,6 +439,10 @@ describe('GMVUPUP documentation', () => {
       '/v1/images/edits',
       '/v1/images/generations',
       '/v1/models',
+      '/v1/tasks/{task_id}/artifacts/video/content',
+      '/v1/videos',
+      '/v1/videos/{task_id}',
+      '/v1beta/models/gemini-3.8-flash:generateContent',
     ])
     const nativeExample =
       spec.paths['/doubao/api/v3/contents/generations/tasks'].post.requestBody

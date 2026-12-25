@@ -162,6 +162,11 @@ func (a *TaskAdaptor) ValidateRequestAndSetAction(c *gin.Context, info *relaycom
 			return taskErr
 		}
 	}
+	if a.plugin.Meta.Key == "duoyuan_happywan" && info.Action == "reference_to_video" {
+		if err := measureHappyWan(c); err != nil {
+			return service.TaskErrorWrapperLocal(err, "invalid_reference_video", http.StatusBadRequest)
+		}
+	}
 	if _, err := a.buildSubmit(c, info); err != nil {
 		// utils.fetch failures in the build hook name the host fetched: the
 		// channel base URL or one of the plugin's allowed hosts, which an

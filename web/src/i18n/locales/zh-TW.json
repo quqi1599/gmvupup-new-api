@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Reference video length": "參考影片時長",
+    "{{input}} s input + {{output}} s output · {{resolution}}": "輸入 {{input}} 秒 + 輸出 {{output}} 秒 · {{resolution}}",
+    "Product photos to short videos": "商品圖生成短片",
+    "Use text, product photos, keyframes or a reference video. 9:16 or 16:9, 2–45 seconds.": "文字、商品圖、首尾影格或參考影片，支援 9:16 直式及 16:9 橫式，2–45 秒。",
+    "Keep the cup and handle consistent with the product photo. Slowly move toward the glaze and catch the steam in soft morning light. No captions.": "保留商品圖中的杯型和杯柄。鏡頭沿木桌緩慢靠近釉面，晨光照出一縷熱氣，不加字幕。",
+    "Break down a product video": "影片反推分鏡與提示詞",
+    "Extract shot order, product details and camera moves. Short MP4 samples tested up to 70 MB.": "拆解鏡頭順序、商品細節和運鏡。MP4 短片已測至 70 MB，請複核運鏡方向。",
+    "List the time range, product, lighting, framing and camera direction for each shot. Then write a prompt to recreate the sequence. Flag uncertain details.": "逐鏡列出起訖時間、商品、光線、景別和推拉方向。最後寫出可重拍的提示詞，標註不確定處。",
+    "Send product photos, first and last frames or a reference clip. Use 9:16 or 16:9, 480P or 720P, for 2–45 seconds. Do not combine keyframes with references.": "支援文字、商品圖、首尾影格或參考影片。直式 9:16 或橫式 16:9，480P 或 720P，2–45 秒。首尾影格不可與參考素材混用。",
+    "Analyze MP4 clips shot by shot. We tested one short clip each at 1, 15, 50 and 70 MB. Compress or split larger files and verify camera movement.": "逐鏡分析 MP4，反推拍攝提示詞。1、15、50、70 MB 各成功測試一段短片。較大檔案請壓縮或分段，並核對運鏡方向。",
+    "Create a video with HappyWan, Seedance or MiniMax. Track the task and download the result.": "使用 HappyWan、Seedance 或 MiniMax 產生影片，查詢任務並下載成片。",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

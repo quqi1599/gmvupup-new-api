@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Reference video length": "Durée de référence",
+    "{{input}} s input + {{output}} s output · {{resolution}}": "{{input}} s en entrée + {{output}} s en sortie · {{resolution}}",
+    "Product photos to short videos": "Des photos aux vidéos produit",
+    "Use text, product photos, keyframes or a reference video. 9:16 or 16:9, 2–45 seconds.": "Texte, photos, images clés ou vidéo de référence. 9:16 ou 16:9, de 2 à 45 s.",
+    "Keep the cup and handle consistent with the product photo. Slowly move toward the glaze and catch the steam in soft morning light. No captions.": "Conserve la tasse et son anse. Rapproche lentement la caméra de la céramique, avec un filet de vapeur dans la lumière du matin. Sans sous-titres.",
+    "Break down a product video": "Analyser une vidéo produit",
+    "Extract shot order, product details and camera moves. Short MP4 samples tested up to 70 MB.": "Retrouver les plans et les mouvements de caméra. Clips MP4 testés jusqu’à 70 Mo.",
+    "List the time range, product, lighting, framing and camera direction for each shot. Then write a prompt to recreate the sequence. Flag uncertain details.": "Décris pour chaque plan le minutage, le produit, la lumière, le cadrage et le mouvement. Rédige une consigne pour reproduire la séquence et indique les incertitudes.",
+    "Send product photos, first and last frames or a reference clip. Use 9:16 or 16:9, 480P or 720P, for 2–45 seconds. Do not combine keyframes with references.": "Utilisez du texte, des photos ou une vidéo de référence. 9:16 ou 16:9, 480P ou 720P, de 2 à 45 s. Ne combinez pas les images de début et de fin avec les références.",
+    "Analyze MP4 clips shot by shot. We tested one short clip each at 1, 15, 50 and 70 MB. Compress or split larger files and verify camera movement.": "Analyse plan par plan. Un clip MP4 testé pour chaque taille (1, 15, 50 et 70 Mo). Compressez ou découpez les fichiers plus lourds et vérifiez les mouvements de caméra.",
+    "Create a video with HappyWan, Seedance or MiniMax. Track the task and download the result.": "Créez une vidéo avec HappyWan, Seedance ou MiniMax, suivez la tâche et téléchargez le résultat.",
     "360": "360",
     "1000": "1000",
     "10000": "10000",

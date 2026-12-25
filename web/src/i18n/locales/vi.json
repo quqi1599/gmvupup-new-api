@@ -1,5 +1,16 @@
 {
   "translation": {
+    "Reference video length": "Độ dài video tham chiếu",
+    "{{input}} s input + {{output}} s output · {{resolution}}": "{{input}} giây vào + {{output}} giây ra · {{resolution}}",
+    "Product photos to short videos": "Tạo video ngắn từ ảnh sản phẩm",
+    "Use text, product photos, keyframes or a reference video. 9:16 or 16:9, 2–45 seconds.": "Dùng chữ, ảnh, khung đầu và cuối hoặc video tham chiếu. 9:16 hoặc 16:9, 2–45 giây.",
+    "Keep the cup and handle consistent with the product photo. Slowly move toward the glaze and catch the steam in soft morning light. No captions.": "Giữ nguyên hình dáng cốc và quai. Từ từ tiến sát lớp men và ghi lại làn hơi dưới ánh sáng ban mai. Không phụ đề.",
+    "Break down a product video": "Phân tích video sản phẩm",
+    "Extract shot order, product details and camera moves. Short MP4 samples tested up to 70 MB.": "Tách cảnh, chi tiết sản phẩm và chuyển động máy. Đã thử clip MP4 đến 70 MB.",
+    "List the time range, product, lighting, framing and camera direction for each shot. Then write a prompt to recreate the sequence. Flag uncertain details.": "Liệt kê thời gian, sản phẩm, ánh sáng, bố cục và chuyển động máy từng cảnh. Viết lời nhắc để tái tạo và đánh dấu điểm chưa chắc.",
+    "Send product photos, first and last frames or a reference clip. Use 9:16 or 16:9, 480P or 720P, for 2–45 seconds. Do not combine keyframes with references.": "Dùng ảnh sản phẩm, khung đầu và cuối hoặc video tham chiếu. 9:16 hoặc 16:9, 480P hoặc 720P, 2–45 giây. Không kết hợp khung đầu và cuối với tư liệu tham chiếu.",
+    "Analyze MP4 clips shot by shot. We tested one short clip each at 1, 15, 50 and 70 MB. Compress or split larger files and verify camera movement.": "Đã thử một clip MP4 cho mỗi mức 1, 15, 50 và 70 MB. Nén hoặc chia tệp lớn hơn và kiểm tra chuyển động máy.",
+    "Create a video with HappyWan, Seedance or MiniMax. Track the task and download the result.": "Tạo video bằng HappyWan, Seedance hoặc MiniMax, theo dõi tác vụ và tải kết quả.",
     "360": "360",
     "1000": "1000",
     "10000": "10000",
