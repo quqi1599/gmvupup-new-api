@@ -517,11 +517,45 @@ func (a *Adaptor) ConvertAudioRequest(c *gin.Context, info *relaycommon.RelayInf
 	}
 }
 
+// AGToken's size is a resolution tier. Preserve the independent aspect
+// ratio for these two routes only. ImageRequest deliberately excludes Extra
+// from normal serialization, in particular nested vendor billing parameters.
+func agTokenImageJSON(info *relaycommon.RelayInfo, request dto.ImageRequest) (any, error) {
+	raw := request.Extra["aspect_ratio"]
+	if len(raw) == 0 || info == nil || info.ChannelMeta == nil || strings.TrimRight(info.ChannelBaseUrl, "/") != "https://agtoken.vip" {
+		return request, nil
+	}
+	if !(info.GetChannelID() == 2 && request.Model == "gemini-nano-banana-3" ||
+		info.GetChannelID() == 1 && request.Model == "gpt-image-2.6-flare") {
+		return request, nil
+	}
+	var ratio string
+	if err := common.Unmarshal(raw, &ratio); err != nil || len(ratio) > 16 {
+		return nil, errors.New("aspect_ratio must be a short string such as 9:16")
+	}
+	ratio = strings.TrimSpace(ratio)
+	if ratio == "" {
+		return request, nil
+	}
+	encoded, err := common.Marshal(request)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := common.Unmarshal(encoded, &fields); err != nil {
+		return nil, err
+	}
+	fields["aspect_ratio"], err = common.Marshal(ratio)
+	return fields, err
+}
+
 func (a *Adaptor) ConvertImageRequest(c *gin.Context, info *relaycommon.RelayInfo, request dto.ImageRequest) (any, error) {
 	switch info.RelayMode {
+	case relayconstant.RelayModeImagesGenerations:
+		return agTokenImageJSON(info, request)
 	case relayconstant.RelayModeImagesEdits:
 		if isJSONRequest(c) {
-			return request, nil
+			return agTokenImageJSON(info, request)
 		}
 
 		var requestBody bytes.Buffer

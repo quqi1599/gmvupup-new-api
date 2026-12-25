@@ -106,3 +106,50 @@ func TestConvertImageEditRequestMultipart(t *testing.T) {
 		convertAndReplay(t, c, prompt)
 	})
 }
+
+// Exercise the same deserialize, copy, model mapping and marshal boundaries as
+// /v1/images. AGToken uses size for the resolution tier and aspect_ratio for shape.
+func TestAGTokenAspectRatioRoundTrip(t *testing.T) {
+	for _, tc := range []struct {
+		route              int
+		model, ratio, base string
+		keep               bool
+	}{
+		{2, "gemini-nano-banana-3", "9:16", "https://agtoken.vip", true},
+		{1, "gpt-image-2.6-flare", "16:9", "https://agtoken.vip/", true},
+		{2, "gemini-nano-banana-3", "1:1", "https://agtoken.vip", true},
+		{2, "gemini-nano-banana-3", "9:16", "https://example.com", false},
+		{9, "gemini-nano-banana-3", "9:16", "https://agtoken.vip", false},
+		{2, "other", "9:16", "https://agtoken.vip", false},
+	} {
+		for _, mode := range []int{relayconstant.RelayModeImagesGenerations, relayconstant.RelayModeImagesEdits} {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/images/generations", nil)
+			c.Request.Header.Set("Content-Type", "application/json")
+			original, err := common.Marshal(map[string]any{"model": "public-name", "prompt": "Bag", "size": "2k", "aspect_ratio": tc.ratio, "n": 1, "unknown_extension": true, "parameters": map[string]any{"n": 12}})
+			require.NoError(t, err)
+			var input dto.ImageRequest
+			require.NoError(t, common.Unmarshal(original, &input))
+			request, err := common.DeepCopy(&input)
+			require.NoError(t, err)
+			request.SetModelName(tc.model)
+			info := &relaycommon.RelayInfo{RelayMode: mode, ChannelMeta: &relaycommon.ChannelMeta{ChannelId: tc.route, ChannelBaseUrl: tc.base, UpstreamModelName: tc.model}}
+			out, err := (&Adaptor{}).ConvertImageRequest(c, info, *request)
+			require.NoError(t, err)
+			encoded, err := common.Marshal(out)
+			require.NoError(t, err)
+			var got map[string]any
+			require.NoError(t, common.Unmarshal(encoded, &got))
+			require.Equal(t, tc.model, got["model"])
+			require.Equal(t, "2k", got["size"])
+			require.EqualValues(t, 1, got["n"])
+			require.NotContains(t, got, "unknown_extension")
+			require.NotContains(t, got, "parameters")
+			if tc.keep {
+				require.Equal(t, tc.ratio, got["aspect_ratio"])
+			} else {
+				require.NotContains(t, got, "aspect_ratio")
+			}
+		}
+	}
+}
