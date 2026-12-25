@@ -8193,6 +8193,7 @@
     "480p, 720p or 1080p, up to 30 seconds. Set the aspect ratio and choose whether to generate audio.": "支持 480p、720p、1080p，成片最长 30 秒。可设画面比例，并选择是否生成音频。",
     "768P or 2K, 4–15 seconds. Use frame images or reference media in a single task.": "输出 768P 或 2K，时长 4–15 秒。单个任务可选择帧图或参考素材。",
     "Billed per second": "按秒计费",
+    "Choose 1K, 2K, 4K or 8K and set the aspect ratio. All four sizes have the same price.": "支持 1K、2K、4K、8K，四档同价，可设置画面比例。",
     "Choose 1K, 2K or 4K and set the aspect ratio. All three sizes have the same price.": "支持 1K、2K、4K，分辨率同价，可设置画面比例。",
     "Create videos from text, first or last frames, or reference images, video and audio.": "支持文生视频、首尾帧生成，以及参考图、参考视频和参考音频。",
     "Estimated at 16:9, 24 fps. With reference video, count input and output duration subject to a minimum. Final charges use actual video tokens.": "按16:9、24fps估算。有参考视频时计入输入与输出总时长，并设最低计费量。最终按实际视频 Token 结算。",

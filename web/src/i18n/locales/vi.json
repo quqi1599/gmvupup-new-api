@@ -8193,6 +8193,7 @@
     "480p, 720p or 1080p, up to 30 seconds. Set the aspect ratio and choose whether to generate audio.": "480p, 720p hoặc 1080p, tối đa 30 giây. Chọn tỷ lệ khung hình và có tạo âm thanh hay không.",
     "768P or 2K, 4–15 seconds. Use frame images or reference media in a single task.": "768P hoặc 2K, từ 4 đến 15 giây. Mỗi tác vụ dùng ảnh khung hình hoặc tư liệu tham chiếu.",
     "Billed per second": "Tính phí theo giây",
+    "Choose 1K, 2K, 4K or 8K and set the aspect ratio. All four sizes have the same price.": "Chọn 1K, 2K, 4K hoặc 8K và đặt tỷ lệ khung hình. Cả bốn độ phân giải đều có cùng mức giá.",
     "Choose 1K, 2K or 4K and set the aspect ratio. All three sizes have the same price.": "Chọn 1K, 2K hoặc 4K và đặt tỷ lệ khung hình. Cả ba độ phân giải có cùng mức giá.",
     "Create videos from text, first or last frames, or reference images, video and audio.": "Tạo video từ văn bản, khung hình đầu hoặc cuối, hoặc từ ảnh, video và âm thanh tham chiếu.",
     "Estimated at 16:9, 24 fps. With reference video, count input and output duration subject to a minimum. Final charges use actual video tokens.": "Ước tính ở 16:9, 24 fps. Khi có video tham chiếu, tính tổng thời lượng đầu vào và đầu ra với mức tối thiểu. Phí cuối cùng dựa trên token video thực tế.",

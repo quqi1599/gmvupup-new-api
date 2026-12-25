@@ -21,7 +21,7 @@ import type { TFunction } from 'i18next'
 import { MODEL_API_ENDPOINTS } from '@/features/gmvupup/model-api'
 
 export type SkillMode = 'all' | 'image' | 'video'
-export const IMAGE_MODELS = ['gpt-image-2.6', 'nanobanana-2.1']
+export const IMAGE_MODELS = ['gpt-image-2.6', 'nanobanana-3']
 export const VIDEO_MODELS = [
   'doubao-seedance-2.5',
   'doubao-seedance-2.0',

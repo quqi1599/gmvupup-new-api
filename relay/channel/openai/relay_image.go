@@ -54,7 +54,7 @@ func OpenaiImageHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.
 func isAGTokenNanoBananaImageRoute(info *relaycommon.RelayInfo) bool {
 	return info != nil && info.ChannelMeta != nil &&
 		info.GetChannelID() == 2 &&
-		info.GetUpstreamModelName() == "gemini-nano-banana-2.1" &&
+		(info.GetUpstreamModelName() == "gemini-nano-banana-2.1" || info.GetUpstreamModelName() == "gemini-nano-banana-3") &&
 		strings.TrimRight(info.ChannelBaseUrl, "/") == "https://agtoken.vip"
 }
 

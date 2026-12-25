@@ -31,7 +31,7 @@ GitHub 账号已有官方同源 fork `quqi1599/new-api`；`gh repo fork --fork-n
 
 - 8 篇内容：快速开始、身份验证、模型目录、图像生成、图像编辑、对话生成、视频任务、错误与重试。
 - 文档搜索、Enter 打开结果、页内导航、上下篇、Base URL 复制、cURL/Python/JavaScript 切换、示例模型切换、代码复制和下载。
-- 公开模型目录复用 `/api/pricing`；令牌自己的可用范围通过 `GET /v1/models` 查询。代码示例使用本站 ID `gpt-image-2.6`、`nanobanana-2.1`、`deepseek-v4.1-flash`，不直接使用上游别名。
+- 公开模型目录复用 `/api/pricing`；令牌自己的可用范围通过 `GET /v1/models` 查询。代码示例使用本站 ID `gpt-image-2.6`、`nanobanana-3`、`deepseek-v4.1-flash`，不直接使用上游别名。
 - 图像说明采用本站同步接口。视频页使用当前 CCG Seedance 插件协议，支持 `doubao-seedance-2.5`、`doubao-seedance-2.0`，必填 `userPrompt/duration/quality/aspectRatio`；实时秒价读取本站目录，下载指南保存带日期的价格快照。
 - `/gmvupup/docs/openapi.json` 提供 OpenAPI 3.0.3 文件，覆盖模型列表、图像生成/编辑、对话，以及视频创建、查询、视频/尾帧下载；`/gmvupup/docs/guide.md` 提供中文接入指南。
 - 控制台文档入口指向 `/docs`；文档页导航使用实际控制台和文档路由。

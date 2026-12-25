@@ -68,13 +68,13 @@ export function CustomerModelCapabilities(props: {
           ),
         ]
         break
-      case 'nanobanana-2.1':
+      case 'nanobanana-3':
         details = [
           t(
             'Generate images from text, edit reference images, or combine multiple references.'
           ),
           t(
-            'Choose 1K, 2K or 4K and set the aspect ratio. All three sizes have the same price.'
+            'Choose 1K, 2K, 4K or 8K and set the aspect ratio. All four sizes have the same price.'
           ),
           t('Supports common ratios including 1:1, 16:9 and 9:16.'),
         ]

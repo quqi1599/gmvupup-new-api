@@ -42,7 +42,9 @@ export function getModelEndpointTypes(model: PricingModel): string[] {
   if (model.model_name === 'wan3.0-video') return ['alibaba']
   if (
     /^MiniMax-H3-Image(?:-Highspeed)?$/.test(model.model_name) ||
-    ['gpt-image-2.6', 'nanobanana-2.1'].includes(model.model_name)
+    ['gpt-image-2.6', 'nanobanana-2.1', 'nanobanana-3'].includes(
+      model.model_name
+    )
   ) {
     return ['image-generation', 'image-edits']
   }

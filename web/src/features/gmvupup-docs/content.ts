@@ -162,13 +162,13 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     summary:
       'Turn a text prompt into an image with an OpenAI-compatible request.',
     group: 'reference',
-    keywords: 'images 图片 文生图 gpt-image-2.6 nanobanana-2.1',
+    keywords: 'images 图片 文生图 gpt-image-2.6 nanobanana-3',
     method: 'POST',
     endpoint: '/v1/images/generations',
     body: [
       'Send a JSON request with a model ID and a prompt. The example starts with a single image and a 1024x1024 request size.',
     ],
-    models: ['gpt-image-2.6', 'nanobanana-2.1'],
+    models: ['gpt-image-2.6', 'nanobanana-3'],
     examples: {
       curl: 'curl "https://gmvupup.com/v1/images/generations" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  --max-time 240 \\\n  -d \'{\n  "model": "gpt-image-2.6",\n  "prompt": "A lavender sneaker on pale sand, soft studio lighting.",\n  "n": 1,\n  "size": "1024x1024"\n}\'',
       python:
@@ -225,13 +225,13 @@ export const DOC_PAGES: Record<DocTopic, DocPage> = {
     summary: 'Upload a reference image and describe the change you want.',
     group: 'reference',
     keywords:
-      'edit edits 图生图 图片编辑 上传 multipart gpt-image-2.6 nanobanana-2.1',
+      'edit edits 图生图 图片编辑 上传 multipart gpt-image-2.6 nanobanana-3',
     method: 'POST',
     endpoint: '/v1/images/edits',
     body: [
       'Use multipart/form-data for a local image upload. Preserve the parts you want to keep in your prompt, then describe the requested edit.',
     ],
-    models: ['gpt-image-2.6', 'nanobanana-2.1'],
+    models: ['gpt-image-2.6', 'nanobanana-3'],
     examples: {
       curl: 'curl "https://gmvupup.com/v1/images/edits" \\\n  -H "Authorization: Bearer $GMVUPUP_API_KEY" \\\n  --max-time 240 \\\n  -F "model=gpt-image-2.6" \\\n  -F "image=@reference.png" \\\n  -F "prompt=Change the background to pale lavender. Keep the product unchanged." \\\n  -F "n=1"',
       python:

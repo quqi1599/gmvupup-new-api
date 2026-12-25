@@ -8193,6 +8193,7 @@
     "480p, 720p or 1080p, up to 30 seconds. Set the aspect ratio and choose whether to generate audio.": "480p, 720p или 1080p, до 30 секунд. Выбирайте соотношение сторон и наличие звука.",
     "768P or 2K, 4–15 seconds. Use frame images or reference media in a single task.": "768P или 2K, от 4 до 15 секунд. В задаче используйте либо кадровые изображения, либо медиаобразцы.",
     "Billed per second": "Посекундная оплата",
+    "Choose 1K, 2K, 4K or 8K and set the aspect ratio. All four sizes have the same price.": "Выберите 1K, 2K, 4K или 8K и задайте соотношение сторон. Цена одинакова для всех четырёх разрешений.",
     "Choose 1K, 2K or 4K and set the aspect ratio. All three sizes have the same price.": "Выбирайте разрешение 1K, 2K или 4K и соотношение сторон. Цена одинакова для всех трёх разрешений.",
     "Create videos from text, first or last frames, or reference images, video and audio.": "Создание видео из текста, начальных или конечных кадров, а также по образцам изображений, видео и аудио.",
     "Estimated at 16:9, 24 fps. With reference video, count input and output duration subject to a minimum. Final charges use actual video tokens.": "Оценка для 16:9 и 24 кадр/с. При наличии видеообразца учитывается суммарная длительность входа и выхода с учётом минимума. Итоговая оплата зависит от числа видеотокенов.",

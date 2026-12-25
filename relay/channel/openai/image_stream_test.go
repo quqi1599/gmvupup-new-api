@@ -50,14 +50,24 @@ func TestAGTokenImageResponseUsesGatewayDownloadOnlyForChannelTwo(t *testing.T) 
 
 	const upstream = "https://img.agtoken.online/generated/a.jpeg?key=stub"
 	const raw = `{"data":[{"url":"` + upstream + `","b64_json":"inline"},{"url":"https://other.example/b.png"}],"usage":{"total_tokens":7}}`
-	for _, channel := range []int{1, 2} {
+	for _, tc := range []struct {
+		channel int
+		model   string
+		rewrite bool
+	}{
+		{1, "gemini-nano-banana-2.1", false},
+		{2, "gemini-nano-banana-2.1", true},
+		{1, "gemini-nano-banana-3", false},
+		{2, "gemini-nano-banana-3", true},
+		{2, "other-image-model", false},
+	} {
 		ctx, recorder, response, info := newImageTestContext(t, raw, "application/json", false)
-		info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: channel, ChannelBaseUrl: "https://agtoken.vip", UpstreamModelName: "gemini-nano-banana-2.1"}
+		info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: tc.channel, ChannelBaseUrl: "https://agtoken.vip", UpstreamModelName: tc.model}
 		usage, apiErr := OpenaiImageHandler(ctx, info, response)
 		require.Nil(t, apiErr)
 		require.Equal(t, 7, usage.TotalTokens)
 		body := recorder.Body.String()
-		if channel == 1 {
+		if !tc.rewrite {
 			require.Equal(t, raw, body)
 			continue
 		}

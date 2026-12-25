@@ -8193,6 +8193,7 @@
     "480p, 720p or 1080p, up to 30 seconds. Set the aspect ratio and choose whether to generate audio.": "480p, 720p ou 1080p, jusqu’à 30 secondes. Réglez le format d’image et choisissez si vous souhaitez générer du son.",
     "768P or 2K, 4–15 seconds. Use frame images or reference media in a single task.": "768P ou 2K, de 4 à 15 secondes. Pour chaque tâche, choisissez des images de début/fin ou des médias de référence.",
     "Billed per second": "Facturation à la seconde",
+    "Choose 1K, 2K, 4K or 8K and set the aspect ratio. All four sizes have the same price.": "Choisissez 1K, 2K, 4K ou 8K et réglez le rapport d’aspect. Le tarif est identique pour les quatre résolutions.",
     "Choose 1K, 2K or 4K and set the aspect ratio. All three sizes have the same price.": "Choisissez 1K, 2K ou 4K et réglez le format d’image. Le tarif est identique pour les trois résolutions.",
     "Create videos from text, first or last frames, or reference images, video and audio.": "Créez des vidéos à partir de texte, d’images de début ou de fin, ou de références visuelles et audio.",
     "Estimated at 16:9, 24 fps. With reference video, count input and output duration subject to a minimum. Final charges use actual video tokens.": "Estimation en 16:9 à 24 i/s. Avec une vidéo de référence, la durée d’entrée et de sortie est soumise à un minimum. La facture dépend des jetons vidéo utilisés.",

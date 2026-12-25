@@ -35,6 +35,7 @@ export function getMerchantGuide(model: PricingModel, t: TFunction) {
         ),
       }
     case 'nanobanana-2.1':
+    case 'nanobanana-3':
       return {
         title: t('Combine product and scene photos'),
         description: t(

@@ -8193,6 +8193,7 @@
     "480p, 720p or 1080p, up to 30 seconds. Set the aspect ratio and choose whether to generate audio.": "480p・720p・1080pで最長30秒。アスペクト比と音声の有無を指定できます。",
     "768P or 2K, 4–15 seconds. Use frame images or reference media in a single task.": "768Pまたは2K、4〜15秒。タスクごとにフレーム画像か参照素材を選択します。",
     "Billed per second": "秒単位で課金",
+    "Choose 1K, 2K, 4K or 8K and set the aspect ratio. All four sizes have the same price.": "1K、2K、4K、8K を選び、縦横比を指定できます。料金は全解像度で共通です。",
     "Choose 1K, 2K or 4K and set the aspect ratio. All three sizes have the same price.": "1K・2K・4Kとアスペクト比を指定できます。3つの解像度は同じ料金です。",
     "Create videos from text, first or last frames, or reference images, video and audio.": "テキスト、開始・終了フレーム、参照画像・動画・音声から動画を生成できます。",
     "Estimated at 16:9, 24 fps. With reference video, count input and output duration subject to a minimum. Final charges use actual video tokens.": "16:9・24 fpsで試算。参照動画ありの場合は入力と出力の合計時間が対象で、最低課金量が適用されます。最終料金は実際の動画トークン数によります。",

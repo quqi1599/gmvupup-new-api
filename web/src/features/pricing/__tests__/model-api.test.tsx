@@ -71,6 +71,7 @@ afterEach(() => {
 
 it('lists image and video interfaces instead of the generic chat fallback', async () => {
   const fixtures = [
+    model('nanobanana-3', { supported_endpoint_types: ['openai'] }),
     model('MiniMax-H3-Image', {
       supported_endpoint_types: ['openai', 'image-generation'],
     }),
@@ -91,10 +92,15 @@ it('lists image and video interfaces instead of the generic chat fallback', asyn
     },
   })
   const hook = renderHook(() => usePricingData(), { wrapper: Wrapper })
-  await waitFor(() => expect(hook.result.current.models).toHaveLength(3))
+  await waitFor(() => expect(hook.result.current.models).toHaveLength(4))
   expect(
     hook.result.current.models.map((m) => m.supported_endpoint_types)
-  ).toEqual([['image-generation', 'image-edits'], ['hailuo'], ['alibaba']])
+  ).toEqual([
+    ['image-generation', 'image-edits'],
+    ['image-generation', 'image-edits'],
+    ['hailuo'],
+    ['alibaba'],
+  ])
 })
 
 it('copies JSON image edits with a reference image and no chat messages', async () => {

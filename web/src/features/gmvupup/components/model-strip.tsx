@@ -24,7 +24,7 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 
 const models = [
   { name: 'GPT-image-2.6', icon: 'OpenAI' },
-  { name: 'nanobanana-2.1', icon: 'NanoBanana.Color' },
+  { name: 'nanobanana-3', icon: 'NanoBanana.Color' },
   { name: 'seedance-2.5', icon: 'ByteDance.Color' },
   { name: 'MiniMax-H3', icon: 'Minimax.Color' },
   { name: 'Gemini-3.8', icon: 'Gemini.Color' },

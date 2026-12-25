@@ -190,7 +190,7 @@ describe('GMVUPUP documentation', () => {
     ).toHaveAttribute('aria-selected', 'true')
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Generation model' }),
-      'nanobanana-2.1'
+      'nanobanana-3'
     )
     const brief =
       'A product poster with "hello" and $5 on two lines\nKeep the logo.'
@@ -200,7 +200,7 @@ describe('GMVUPUP documentation', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Copy prompt' }))
     const copied = await navigator.clipboard.readText()
-    expect(copied).toContain('"model": "nanobanana-2.1"')
+    expect(copied).toContain('"model": "nanobanana-3"')
     expect(copied).toContain(brief)
     expect(copied).not.toContain('gpt-image-2.6')
     expect(copied).not.toContain('/doubao/api/v3/contents/generations/tasks')
@@ -303,7 +303,7 @@ describe('GMVUPUP documentation', () => {
     )
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Example model' }),
-      'nanobanana-2.1'
+      'nanobanana-3'
     )
     await user.click(screen.getByRole('tab', { name: 'Python' }))
     const panel = screen.getByRole('tabpanel', { name: 'Python' })
@@ -314,7 +314,7 @@ describe('GMVUPUP documentation', () => {
       ).toBeVisible()
     )
     const copied = await navigator.clipboard.readText()
-    expect(copied).toContain('"model": "nanobanana-2.1"')
+    expect(copied).toContain('"model": "nanobanana-3"')
     expect(copied).toContain('https://gmvupup.com/v1/images/generations')
     expect(copied).not.toContain('gpt-image-2.6')
   })
