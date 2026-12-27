@@ -927,6 +927,16 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			if detail != "" {
 				logger.LogWarn(c, common.LogText("task_plugin subsystem=endpoint event=prepare_rejected generation=%d plugin=%q stage=parse_request reason=%s err=%q elapsed_ms=%d",
 					pinned.Generation.Number, candidate.Plugin.Meta.Key, reason, detail, time.Since(hookStarted).Milliseconds()))
+				// A generic decoder may accept the same request without a usable
+				// route. Return the selected HappyWan handler's validation error.
+				if pinned.Model == "happywan" && candidate.Plugin.Meta.Key == "duoyuan_happywan" && reason == "hook_failed" {
+					value, _ := c.Get(contextKeyTaskPluginEndpointSelection)
+					selection, _ := value.(taskPluginEndpointSelection)
+					if selection.Channel != nil && selection.Channel.GetSetting().BindsTaskPlugin(candidate.Plugin.Meta.Key) {
+						abortWithOpenAiMessage(c, http.StatusBadRequest, detail)
+						return
+					}
+				}
 				if _, seen := rejectedPlugins[detail]; !seen {
 					failures = append(failures, detail)
 				}

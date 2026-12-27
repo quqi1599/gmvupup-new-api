@@ -548,9 +548,20 @@ func RelayTask(c *gin.Context) {
 		return
 	}
 
+	if value, exists := c.Get(wanOrderContextKey); exists {
+		order := value.(*model.WanOrder)
+		release, owner := beginWanSubmission(c, order)
+		if !owner {
+			return
+		}
+		defer release()
+		relayInfo.PublicTaskID = order.TaskID
+	}
+
 	var outcome *taskSubmissionOutcome
 	outcome, taskErr = executeTaskSubmission(c, relayInfo)
 	if taskErr != nil {
+		recordWanRejection(c, taskErr)
 		respondTaskSubmissionError(c, taskErr)
 		return
 	}
@@ -968,11 +979,15 @@ func taskSubmissionAPIError(taskErr *taskdto.TaskError) *types.NewAPIError {
 func decideTaskRetry(c *gin.Context, taskErr *taskdto.TaskError, retryTimes int) service.PolicyDecision {
 	stop := service.PolicyDecision{Action: "stop", Source: "system"}
 	retry := service.PolicyDecision{Action: "retry", Reason: "retry_status_matched", Source: "system"}
+	_, singleSubmission := c.Get(wanOrderContextKey)
 	switch {
 	case taskErr == nil:
 		stop.Reason = "request_completed"
 	case taskErr.NoRetry:
 		stop.Reason = "task_accepted"
+	case singleSubmission:
+		// A transport failure may follow acceptance. Do not submit it again.
+		stop.Reason = "wan_single_submission"
 	case requestplugin.Stopped(taskErr):
 		stop.Reason, stop.Source = "local_rejection", "plugin"
 	case service.ShouldSkipRetryAfterChannelAffinityFailure(c):

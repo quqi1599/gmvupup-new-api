@@ -183,6 +183,18 @@ fi
 
 ### HappyWan · 商品图、首尾帧和参考视频
 
+**直接从电脑开始**　登录[视频工作台](https://gmvupup.com/happywan)，选择已开通 HappyWan 的令牌。商品替换需要一张商品图和一段参考视频，视频复刻只需视频。先核对时长、方向和估价，再确认生成。刷新或关闭页面后，使用同一账号和令牌在历史任务中继续查看。十分钟未完成时可稍后再查，勿重复提交。生成成功后请尽快下载，供应商文件有有效期。
+
+**程序上传**　使用同一把模型密钥向 `POST /v1/files` 发送 multipart 表单，一次一个 `file`。图片支持 JPG、PNG、WebP，最大 30 MB。视频支持 MP4、MOV，最大 200 MB。取响应中的 `url` 作为 `metadata.media` 中的素材地址。上传不会发起生成。素材链接有效期为 6 小时，持链接可读，请仅上传有权使用的素材，勿公开转发。
+
+```bash
+curl -sS --fail-with-body 'https://gmvupup.com/v1/files' \
+  -H "Authorization: Bearer $GMVUPUP_API_KEY" \
+  -F 'file=@clip.mp4' | jq '{url, type, duration, expires_at}'
+```
+
+**防止重复计费**　每次新的 HappyWan JSON 生成请求先保存唯一的 `Idempotency-Key`（建议 UUID），作为请求头发送。按 `GET /v1/wan/tasks?idempotency_key=原编号` 恢复任务。响应丢失时仅查询原单，不要更换编号重新生成。相同账号、令牌、编号和完全相同的请求体只受理一次。用相同编号改素材或参数会返回 409。在途返回 202 时等待后再查询。如果长时间无法确认，请先核账。`GET /v1/wan/tasks?page=1&page_size=20` 可查当前密钥的历史任务，完成后用 `GET /v1/videos/{task_id}/content` 下载。
+
 调用 `POST /v1/videos`，模型填 `happywan`。使用 JSON 和可公开读取的 HTTPS 素材直链，保留链接至任务结束。请只使用有权处理的素材。传入非空 `prompt`，最长 20,000 个字符。支持 480P、720P，横屏 16:9 或竖屏 9:16，时长为 2–45 的整数秒。默认横屏 480P、5 秒。建议只填 `metadata.duration`，同时传 `seconds` 时二者必须一致。
 
 | 用途 | metadata.media 传法 |

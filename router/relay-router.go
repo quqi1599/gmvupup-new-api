@@ -22,6 +22,12 @@ func SetRelayRouter(router *gin.Engine) {
 	imageDownload.GET(service.AGTokenImageDownloadRoute, service.ServeAGTokenImageDownload)
 	imageDownload.HEAD(service.AGTokenImageDownloadRoute, service.ServeAGTokenImageDownload)
 
+	// Uploads are independent of model dispatch. No upstream or billing call is made.
+	router.POST("/v1/files", middleware.RouteTag("relay"), middleware.TokenAuth(), middleware.SystemPerformanceCheck(), middleware.UserCriticalRateLimit("wan_files"), controller.WanUpload)
+	router.GET("/v1/wan/tasks", middleware.RouteTag("relay"), middleware.TokenAuth(), controller.WanHistory)
+	router.GET("/v1/wan/media/:ticket", middleware.RouteTag("relay"), controller.WanMedia)
+	router.HEAD("/v1/wan/media/:ticket", middleware.RouteTag("relay"), controller.WanMedia)
+
 	// https://platform.openai.com/docs/api-reference/introduction
 	modelsRouter := router.Group("/v1/models")
 	modelsRouter.Use(middleware.RouteTag("relay"))
@@ -173,7 +179,6 @@ func SetRelayRouter(router *gin.Engine) {
 		// not implemented
 		httpRouter.POST("/images/variations", controller.RelayNotImplemented)
 		httpRouter.GET("/files", controller.RelayNotImplemented)
-		httpRouter.POST("/files", controller.RelayNotImplemented)
 		httpRouter.DELETE("/files/:id", controller.RelayNotImplemented)
 		httpRouter.GET("/files/:id/content", controller.RelayNotImplemented)
 		httpRouter.POST("/fine-tunes", controller.RelayNotImplemented)

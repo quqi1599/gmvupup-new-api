@@ -47,6 +47,10 @@ type topUpBeforeRMB struct {
 }
 
 func TestCNYTopUpDatabaseCompatibility(t *testing.T) {
+	// The isolated database services are only available in this CI stage.
+	if os.Getenv("REQUIRE_TOPUP_DB_MATRIX") == "1" {
+		t.Run("WanOrders", TestWanOrderDatabaseCompatibility)
+	}
 	for _, engine := range []string{"sqlite", "mysql", "postgres"} {
 		for _, migration := range []string{"fresh", "upgrade"} {
 			t.Run(engine+"/"+migration, func(t *testing.T) {

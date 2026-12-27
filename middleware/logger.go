@@ -34,7 +34,11 @@ func SetUpLogger(server *gin.Engine) {
 			path := param.Path
 			// OAuth callbacks carry one-time codes and state in the query string.
 			// Redact the log value only; the handler still needs the original query.
-			if strings.HasPrefix(path, "/v1/images/download/") {
+			if strings.HasPrefix(path, "/v1/wan/media/") {
+				path = "/v1/wan/media/[redacted]"
+			} else if strings.HasPrefix(path, "/api/wan/tasks?") || strings.HasPrefix(path, "/v1/wan/tasks?") {
+				path, _, _ = strings.Cut(path, "?")
+			} else if strings.HasPrefix(path, "/v1/images/download/") {
 				path = "/v1/images/download/[redacted]"
 			} else if strings.HasPrefix(path, "/api/oauth/") || strings.HasPrefix(path, "/oauth/") {
 				path, _, _ = strings.Cut(path, "?")

@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Bell,
+  Clapperboard,
   User,
   LayoutDashboard,
   Layers,
@@ -47,6 +48,7 @@ export function getConsoleNavigation(t: (key: string) => string): NavGroup[] {
           icon: LayoutDashboard,
         },
         { title: t('Model list'), url: '/dashboard/overview', icon: Layers },
+        { title: t('HappyWan studio'), url: '/happywan', icon: Clapperboard },
         { title: t('Usage Logs'), url: '/usage-logs/common', icon: FileText },
         { title: t('Recharge'), url: '/wallet', icon: Wallet },
         {

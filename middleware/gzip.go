@@ -34,6 +34,11 @@ func DecompressRequestMiddleware() gin.HandlerFunc {
 			maxMB = 32
 		}
 		maxBytes := int64(maxMB) << 20
+		// The media handler streams multipart data to private storage. Allow
+		// 200 MB plus a bounded multipart envelope only on the upload routes.
+		if c.Request.Method == http.MethodPost && (c.FullPath() == "/v1/files" || c.FullPath() == "/api/wan/files") {
+			maxBytes = 200_000_000 + (1 << 20)
+		}
 
 		origBody := c.Request.Body
 		wrapMaxBytes := func(body io.ReadCloser) io.ReadCloser {

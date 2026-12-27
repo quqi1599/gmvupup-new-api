@@ -102,36 +102,11 @@ func wanMovieSeconds(ctx context.Context, client *http.Client, raw string) (floa
 			step = int64(header)
 		} else if inMovie && kind == "mvhd" {
 			v := data[header:min(len(data), int(count))]
-			if len(v) < 20 {
+			seconds, ok := service.WanMovieHeaderSeconds(v)
+			if !ok {
 				return 0, errWanDuration
 			}
-			var ticks uint64
-			var scale uint32
-			switch v[0] {
-			case 0:
-				scale = binary.BigEndian.Uint32(v[12:])
-				ticks = uint64(binary.BigEndian.Uint32(v[16:]))
-			case 1:
-				if len(v) < 32 {
-					return 0, errWanDuration
-				}
-				scale = binary.BigEndian.Uint32(v[20:])
-				ticks = binary.BigEndian.Uint64(v[24:])
-			default:
-				return 0, errWanDuration
-			}
-			if scale == 0 || ticks < 2*uint64(scale) || ticks > 45*uint64(scale) {
-				return 0, errWanDuration
-			}
-			// Some 24 fps encoders include the last frame twice in mvhd.
-			// A three-second source read 3.042 in mvhd and 3.000 in both
-			// the decoded clip and supplier statement. Round only this small
-			// positive excess down. Final provider usage takes precedence.
-			unit := uint64(scale)
-			if (ticks%unit)*1000 <= 42*unit {
-				return float64(ticks / unit), nil
-			}
-			return float64(ticks) / float64(scale), nil
+			return seconds, nil
 		}
 		offset += step
 		data = data[min(int(step), len(data)):]
