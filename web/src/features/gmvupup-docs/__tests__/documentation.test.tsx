@@ -151,7 +151,10 @@ describe('GMVUPUP documentation', () => {
     const guide = screen.getByRole('article')
     const copy = within(guide).getAllByRole('button', { name: 'Copy code' })
 
-    expect(copy).toHaveLength(16)
+    expect(copy).toHaveLength(17)
+    expect(GUIDE_MARKDOWN).toContain('https://gmvupup.com/v1/files')
+    expect(GUIDE_MARKDOWN).toContain('Idempotency-Key')
+    expect(GUIDE_MARKDOWN).toContain('/v1/wan/tasks')
     expect(GUIDE_MARKDOWN).toContain('reference_video')
     expect(GUIDE_MARKDOWN).toContain('gemini-3.8-flash:generateContent')
     expect(GUIDE_MARKDOWN).toContain(

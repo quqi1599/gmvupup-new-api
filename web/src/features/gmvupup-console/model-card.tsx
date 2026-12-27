@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
 import { Image, Video, MessageSquare, Box } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -298,7 +297,7 @@ export function ConsoleModelCard(props: {
       {props.model.model_name === 'happywan' && (
         <Button
           className='bg-violet-700 text-white hover:bg-violet-800'
-          render={<Link to='/happywan' />}
+          render={<a href='/happywan' />}
         >
           {t('Open HappyWan studio')}
         </Button>

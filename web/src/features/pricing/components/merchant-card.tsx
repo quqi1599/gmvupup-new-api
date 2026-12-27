@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
 import { BookOpenText, ChevronRight, RotateCcw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -329,7 +328,7 @@ export function MerchantCard(props: MerchantCardProps) {
         {name === 'happywan' && (
           <Button
             className='bg-violet-700 text-white hover:bg-violet-800'
-            render={<Link to='/happywan' />}
+            render={<a href='/happywan' />}
           >
             {t('Open HappyWan studio')}
           </Button>
