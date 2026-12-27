@@ -39,7 +39,7 @@ const MaxPluginKeyLength = 30
 var newAPIReservedKeys = []string{
 	"401", "403", "404", "500", "503", "about", "ali", "announcements", "api", "assets", "channels",
 	"chat", "chat2link", "console", "dashboard", "docs", "errors", "forbidden", "forgot-password",
-	"gmvupup", "keys", "login", "mj", "models", "oauth", "orders", "otp", "pg", "playground",
+	"gmvupup", "happywan", "keys", "login", "mj", "models", "oauth", "orders", "otp", "pg", "playground",
 	"pricing", "privacy-policy", "profile", "rankings", "redemption-codes", "register",
 	"request-processing", "reset", "security", "setup", "sign-in", "sign-up", "static",
 	"subscriptions", "suno", "system-info", "system-settings", "task-plugins", "usage-logs",
