@@ -679,6 +679,11 @@ func isTaskMediaFallbackLoop(rawURL, taskID string) bool {
 }
 
 func copyTaskMediaResponseHeaders(destination, source http.Header) {
+	// Browsers reject conflicting Content-Disposition headers even on a
+	// successful response. Keep a route's chosen filename when present.
+	if value := source.Get("Content-Disposition"); value != "" && destination.Get("Content-Disposition") == "" {
+		destination.Set("Content-Disposition", value)
+	}
 	for _, name := range []string{
 		"Content-Type",
 		"Content-Length",
@@ -686,7 +691,6 @@ func copyTaskMediaResponseHeaders(destination, source http.Header) {
 		"Accept-Ranges",
 		"ETag",
 		"Last-Modified",
-		"Content-Disposition",
 	} {
 		for _, value := range source.Values(name) {
 			destination.Add(name, value)

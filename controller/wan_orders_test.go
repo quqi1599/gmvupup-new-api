@@ -199,3 +199,31 @@ func testWanReplay(t *testing.T) {
 	_, exists := other.Get(wanOrderContextKey)
 	assert.False(t, exists)
 }
+
+func TestWanContentDisposition(t *testing.T) {
+	const attachment = `attachment; filename="happywan.mp4"`
+	const upstream = `attachment; filename="source.mp4"`
+	for _, tc := range []struct {
+		name   string
+		local  string
+		remote []string
+		want   []string
+	}{
+		{"wan overrides provider", attachment, []string{upstream}, []string{attachment}},
+		{"wan without upstream name", attachment, nil, []string{attachment}},
+		{"other video routes keep provider name", "", []string{upstream}, []string{upstream}},
+		{"provider duplicates", "", []string{upstream, attachment}, []string{upstream}},
+		{"neither specified", "", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dst := make(http.Header)
+			if tc.local != "" {
+				dst.Set("Content-Disposition", tc.local)
+			}
+			src := http.Header{"Content-Disposition": tc.remote, "Content-Type": {"video/mp4"}}
+			copyTaskMediaResponseHeaders(dst, src)
+			require.Equal(t, tc.want, dst.Values("Content-Disposition"))
+			require.Equal(t, "video/mp4", dst.Get("Content-Type"))
+		})
+	}
+}
